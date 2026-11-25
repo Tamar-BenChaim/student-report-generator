@@ -1,0 +1,30 @@
+# --- Student data must never be committed -----------------------------
+# Real teacher sheets and generated reports contain personal information.
+*.xlsx
+*.xlsm
+*.xls
+*.docx
+*.pdf
+*.gsheet
+sample_data/
+reports/
+
+# --- Python -------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# --- Build output -------------------------------------------------------
+build/
+dist/
+*.spec.bak
+
+# --- Editors / OS -------------------------------------------------------
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,155 @@
+"""Read a single teacher's Excel sheet.
+
+The expected layout (as produced by the school's management system) is:
+
+* a few header rows with labels such as ``שם המורה:``, ``מקצוע:`` and
+  ``כיתה: ט1 (המורה:...)`` – the value may follow the colon in the same cell
+  or sit in the next non-empty cell of the row;
+* a table header row that contains ``ת.ז.``;
+* one row per student below it.
+
+Columns are located by their header text, not by position, so teachers can
+insert or move columns without breaking anything.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import re
+from pathlib import Path
+
+from openpyxl import load_workbook
+
+from .models import StudentRow, TeacherSheet
+
+SUPPORTED_SUFFIXES = {".xlsx", ".xlsm"}
+
+_ID_HEADER = re.compile(r"^ת\s*[.\"'״׳]?\s*ז\s*\.?$")
+_NAME_HEADERS = {"שם", "שם התלמידה", "שם מלא", "שם ומשפחה"}
+_HOMEROOM = re.compile(r"כיתה.*\(\s*המורה\s*:\s*([^)]+)\)")
+_EXAMPLE_ROW = re.compile(r"דוגמ[אה]")
+
+
+class SheetFormatError(Exception):
+    """The file was opened but does not look like a teacher's report sheet."""
+
+
+def cell_text(value: object) -> str:
+    """Convert a raw cell value into the text a person would see."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "כן" if value else "לא"
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    if isinstance(value, (_dt.datetime, _dt.date)):
+        return value.strftime("%d/%m/%Y")
+    return str(value).strip()
+
+
+def normalize_id(raw: str) -> str:
+    """Keep digits only and drop leading zeros (Excel often loses them anyway)."""
+    return re.sub(r"\D", "", raw).lstrip("0")
+
+
+def normalize_name(name: str) -> str:
+    """Name used only for comparing spellings between teachers."""
+    return re.sub(r"[\s\-'\"״׳]", "", name)
+
+
+def _is_id_header(text: str) -> bool:
+    return bool(_ID_HEADER.match(text)) or text == "תעודת זהות"
+
+
+def _meta_value(rows: list[list[str]], label: str) -> str:
+    """Value that belongs to a label like ``מקצוע:`` in the rows above the table."""
+    for row in rows:
+        for j, cell in enumerate(row):
+            if not cell.startswith(label):
+                continue
+            rest = cell[len(label):].lstrip(" :").strip()
+            if rest:
+                return rest
+            return next((c for c in row[j + 1:] if c), "")
+    return ""
+
+
+def read_rows(path: Path) -> list[list[str]]:
+    """Return the first worksheet as a list of text rows."""
+    workbook = load_workbook(path, read_only=True, data_only=True)
+    try:
+        sheet = workbook.worksheets[0]
+        return [[cell_text(v) for v in row] for row in sheet.iter_rows(values_only=True)]
+    finally:
+        workbook.close()
+
+
+def parse_rows(rows: list[list[str]], path: Path) -> TeacherSheet:
+    """Turn the text rows of a sheet into a :class:`TeacherSheet`."""
+    header_idx = next(
+        (i for i, row in enumerate(rows) if any(_is_id_header(c) for c in row)), None
+    )
+    if header_idx is None:
+        raise SheetFormatError('לא נמצאה שורת כותרות עם "ת.ז."')
+
+    columns: dict[str, int] = {}
+    for j, text in enumerate(rows[header_idx]):
+        if _is_id_header(text):
+            columns["id"] = j
+        elif text in _NAME_HEADERS:
+            columns["name"] = j
+        elif "ציונ" in text or "ציון" in text:
+            columns["grades"] = j
+        elif "חוזק" in text:
+            columns["strength"] = j
+        elif "התרשמות" in text:
+            columns["impression"] = j
+    if "name" not in columns:
+        raise SheetFormatError('לא נמצאה עמודת "שם"')
+
+    top = rows[:header_idx]
+    homeroom = ""
+    for row in top:
+        for cell in row:
+            match = _HOMEROOM.search(cell)
+            if match:
+                homeroom = match.group(1).strip()
+                break
+        if homeroom:
+            break
+
+    sheet = TeacherSheet(
+        path=path,
+        teacher=_meta_value(top, "שם המורה"),
+        subject=_meta_value(top, "מקצוע"),
+        homeroom=homeroom,
+        rows={},
+    )
+
+    def get(row: list[str], key: str) -> str:
+        j = columns.get(key)
+        return row[j].strip() if j is not None and j < len(row) else ""
+
+    for row in rows[header_idx + 1:]:
+        student_id = normalize_id(get(row, "id"))
+        name = get(row, "name")
+        if not student_id or not name or _EXAMPLE_ROW.search(name):
+            continue
+        if student_id in sheet.rows:
+            sheet.warnings.append(f"ת.ז. {student_id} מופיעה פעמיים בקובץ. נלקחה השורה הראשונה.")
+            continue
+        sheet.rows[student_id] = StudentRow(
+            student_id=student_id,
+            name=name,
+            grades=get(row, "grades"),
+            strength=get(row, "strength"),
+            impression=get(row, "impression"),
+        )
+    return sheet
+
+
+def read_teacher_sheet(path: Path) -> TeacherSheet:
+    """Read one teacher's file from disk."""
+    if path.suffix.lower() not in SUPPORTED_SUFFIXES:
+        raise SheetFormatError(f"סוג קובץ לא נתמך: {path.suffix}")
+    return parse_rows(read_rows(path), path)

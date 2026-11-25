@@ -1,0 +1,136 @@
+# Student Report Generator
+
+[![CI](https://github.com/Tamar-BenChaim/student-report-generator/actions/workflows/ci.yml/badge.svg)](https://github.com/Tamar-BenChaim/student-report-generator/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+
+An offline desktop app that merges teachers' Excel evaluation sheets into a single printable
+report per student for parent–teacher meetings. Built with Python and PySide6.
+
+Before each parent–teacher meeting, every teacher fills in an Excel sheet with grades and
+comments for each of her students. The school secretary then has to copy data from dozens
+of sheets into one report per student. This app does that in one click: it reads every sheet
+in the school's folder tree, matches students by ID number, and writes right-to-left Word
+documents ready to print.
+
+![Main window](docs/screenshot.png)
+
+## Features
+
+- **One click for the whole school**, or a single grade level or class.
+- **Two output modes:** a Word file per student, or one Word file per class with a page per
+  student (convenient for printing). A third mode only checks which teachers have finished.
+- **Completeness check:** a table showing, for each teacher's file, how many students were
+  filled in. Incomplete files are highlighted, and a double-click opens the file.
+- **Warnings** for empty files, unreadable or unsupported files, missing subject names, and an
+  ID number that appears under different names in different teachers' files.
+- **Robust reading:** columns are located by their header text, not by position, and
+  labels such as `מקצוע:` may hold their value in the same cell or in the next one.
+- **Full right-to-left support** in both the interface and the generated documents.
+- **Works fully offline.** No network access, no cloud services and no AI. Student data
+  never leaves the computer.
+- A **summary workbook** (`סיכום.xlsx`) with the completeness table and all warnings is
+  saved next to the reports.
+
+## Sample output
+
+All names in the images are fictional.
+
+![Sample report](docs/sample-report.png)
+
+A step-by-step guide for the school secretary, in Hebrew, is in [docs/user-guide.he.md](docs/user-guide.he.md).
+
+## Expected folder structure
+
+```
+<root folder>/
+├── ט/                 grade level
+│   ├── ט1/            class
+│   │   ├── 01 חומש.xlsx      one file per teacher
+│   │   ├── 02 נביא.xlsx
+│   │   └── ...
+│   └── ט2/
+├── י/
+└── ...
+```
+
+Subjects appear in each report in the order of the files in the class folder (natural sort by
+file name), so prefixing file names with a number controls the order.
+
+Each teacher's sheet must contain a header row with `ת.ז.` and `שם`, and may contain
+`ציונים`, `נקודת החוזק` and `התרשמות כללית + ביצוע מטלות`. Above the table, the sheet holds
+`שם המורה:`, `מקצוע:` and `כיתה: ט1 (המורה:...)` (the homeroom teacher).
+
+If the folder is synced from Google Drive, sheets must be Excel files (`.xlsx`). Native
+Google Sheets appear on disk as `.gsheet` shortcuts that cannot be read offline; the app lists
+them as warnings.
+
+## Getting started
+
+### Run from source
+
+```bash
+git clone https://github.com/Tamar-BenChaim/student-report-generator.git
+cd student-report-generator
+python -m venv .venv
+.venv\Scripts\activate          # on macOS/Linux: source .venv/bin/activate
+pip install -e .
+python -m student_report_generator
+```
+
+### Try it with sample data
+
+```bash
+python scripts/make_sample_data.py sample_data
+```
+
+Then choose the `sample_data` folder in the app. The sample includes an empty file, a file
+with missing students and a name mismatch, so every kind of warning is shown.
+
+### Build a Windows executable
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build_exe.ps1
+```
+
+The result is `dist\StudentReportGenerator.exe`, a single file that runs without Python.
+Pushing a tag such as `v1.0.0` builds it on GitHub Actions and attaches it to the release.
+
+## Project structure
+
+```
+src/student_report_generator/
+├── models.py         data classes shared across the app
+├── reader.py         reads one teacher's sheet (locates headers and labels)
+├── collector.py      walks the folder tree and builds each student's report
+├── docx_writer.py    writes right-to-left Word documents
+├── generator.py      runs a full generation and writes the summary workbook
+├── sample_data.py    fictional data for demos and tests
+├── app.py            application entry point
+└── gui/main_window.py  PySide6 interface (runs generation on a worker thread)
+tests/                pytest suite, including an off-screen GUI test
+scripts/              sample data, screenshots and the Windows build
+```
+
+The core (`reader`, `collector`, `generator`, `docx_writer`) has no dependency on the GUI,
+so it can be tested and reused on its own.
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+pytest
+ruff check .
+```
+
+CI runs the linter and the tests on Windows and Linux with Python 3.10 and 3.13.
+
+## Privacy
+
+Teachers' sheets and generated reports contain personal information about students.
+`.gitignore` excludes all Excel, Word and PDF files so that real data cannot be committed by
+mistake. Tests and screenshots use generated, fictional data only.
+
+## License
+
+[MIT](LICENSE)
