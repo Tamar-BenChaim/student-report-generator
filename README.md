@@ -87,6 +87,15 @@ python scripts/make_sample_data.py sample_data
 Then choose the `sample_data` folder in the app. The sample includes an empty file, a file
 with missing students and a name mismatch, so every kind of warning is shown.
 
+For a larger test (14 classes, about 435 students and 26 planted edge cases such as corrupt
+files, moved columns, missing ID numbers and name mismatches), run:
+
+```bash
+python scripts/make_stress_data.py stress_data
+```
+
+The list of planted cases is written to `stress_data/מה יש כאן.txt`.
+
 ### Build a Windows executable
 
 ```powershell

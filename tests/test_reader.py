@@ -62,3 +62,18 @@ def test_cell_text(raw, expected):
 
 def test_normalize_id():
     assert normalize_id("012-345 678") == "12345678"
+
+
+def test_rows_missing_id_or_name_are_reported():
+    rows = [["שם", "ת.ז."], ["רחל", ""], ["", "555"], ["", ""], ["שרה", "1"]]
+    sheet = parse_rows(rows, Path("x.xlsx"))
+    assert list(sheet.rows) == ["1"]
+    assert len(sheet.warnings) == 2
+    assert "שורה 2" in sheet.warnings[0] and "שורה 3" in sheet.warnings[1]
+
+
+def test_corrupt_file_has_hebrew_message(tmp_path: Path):
+    bad = tmp_path / "bad.xlsx"
+    bad.write_bytes(b"not an excel file")
+    with pytest.raises(SheetFormatError, match="פגום"):
+        read_teacher_sheet(bad)

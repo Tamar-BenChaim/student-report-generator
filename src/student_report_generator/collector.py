@@ -73,6 +73,12 @@ def _teacher_files(folder: Path) -> tuple[list[Path], list[str]]:
     return files, problems
 
 
+def _short_list(items: list[str], limit: int = 3) -> str:
+    if len(items) <= limit:
+        return ", ".join(items)
+    return f"{', '.join(items[:limit])} ועוד {len(items) - limit}"
+
+
 def build_class(folder: ClassFolder) -> ClassResult:
     """Read every teacher file in a class folder and build the students' reports.
 
@@ -109,17 +115,39 @@ def build_class(folder: ClassFolder) -> ClassResult:
         sheets.append(sheet)
 
     # The class roster is every ID that appears in at least one teacher's file.
+    # The first spelling of a name wins; other spellings are reported once per student.
     roster: dict[str, str] = {}
+    spellings: dict[str, dict[str, list[str]]] = {}
+    appearances: dict[str, int] = {}
     homeroom = ""
     for sheet in sheets:
         homeroom = homeroom or sheet.homeroom
+        who = sheet.teacher or sheet.path.name
         for student_id, row in sheet.rows.items():
-            known = roster.get(student_id)
-            if known is None:
-                roster[student_id] = row.name
-            elif normalize_name(known) != normalize_name(row.name):
-                who = sheet.teacher or sheet.path.name
-                warn(f'ת.ז. {student_id} מופיעה בשם "{known}" ובקובץ של {who} בשם "{row.name}".')
+            roster.setdefault(student_id, row.name)
+            appearances[student_id] = appearances.get(student_id, 0) + 1
+            by_name = spellings.setdefault(student_id, {})
+            key = normalize_name(row.name)
+            if key not in by_name:
+                by_name[key] = [row.name]
+            by_name[key].append(who)
+
+    for student_id, by_name in spellings.items():
+        if len(by_name) > 1:
+            variants = "; ".join(
+                f'"{names[0]}" ({_short_list(list(dict.fromkeys(names[1:])))})'
+                for names in by_name.values()
+            )
+            warn(f"ת.ז. {student_id} כתובה בשמות שונים: {variants}.")
+
+    # An ID found in only a few files is often a typo in the ID number.
+    if len(sheets) >= 3:
+        for student_id, count in appearances.items():
+            if count <= len(sheets) // 2:
+                warn(
+                    f'ת.ז. {student_id} ("{roster[student_id]}") מופיעה רק אצל {count} '
+                    f"מתוך {len(sheets)} מורות. כדאי לבדוק שהת.ז. נכונה."
+                )
 
     ordered_ids = sorted(roster, key=lambda sid: natural_key(roster[sid]))
     total = len(ordered_ids)

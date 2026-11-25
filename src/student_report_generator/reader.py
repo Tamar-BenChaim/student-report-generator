@@ -16,9 +16,11 @@ from __future__ import annotations
 
 import datetime as _dt
 import re
+import zipfile
 from pathlib import Path
 
 from openpyxl import load_workbook
+from openpyxl.utils.exceptions import InvalidFileException
 
 from .models import StudentRow, TeacherSheet
 
@@ -130,10 +132,19 @@ def parse_rows(rows: list[list[str]], path: Path) -> TeacherSheet:
         j = columns.get(key)
         return row[j].strip() if j is not None and j < len(row) else ""
 
-    for row in rows[header_idx + 1:]:
+    for offset, row in enumerate(rows[header_idx + 1:]):
+        excel_row = header_idx + 2 + offset
         student_id = normalize_id(get(row, "id"))
         name = get(row, "name")
-        if not student_id or not name or _EXAMPLE_ROW.search(name):
+        if _EXAMPLE_ROW.search(name) or (not student_id and not name):
+            continue
+        if not student_id:
+            sheet.warnings.append(
+                f'שורה {excel_row}: "{name}" בלי ת.ז. השורה לא נכללה בדוחות.')
+            continue
+        if not name:
+            sheet.warnings.append(
+                f"שורה {excel_row}: ת.ז. {student_id} בלי שם. השורה לא נכללה בדוחות.")
             continue
         if student_id in sheet.rows:
             sheet.warnings.append(f"ת.ז. {student_id} מופיעה פעמיים בקובץ. נלקחה השורה הראשונה.")
@@ -152,4 +163,8 @@ def read_teacher_sheet(path: Path) -> TeacherSheet:
     """Read one teacher's file from disk."""
     if path.suffix.lower() not in SUPPORTED_SUFFIXES:
         raise SheetFormatError(f"סוג קובץ לא נתמך: {path.suffix}")
-    return parse_rows(read_rows(path), path)
+    try:
+        rows = read_rows(path)
+    except (zipfile.BadZipFile, InvalidFileException, KeyError) as exc:
+        raise SheetFormatError("הקובץ פגום או שאינו קובץ Excel תקין") from exc
+    return parse_rows(rows, path)
