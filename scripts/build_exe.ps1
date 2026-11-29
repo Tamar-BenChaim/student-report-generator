@@ -43,7 +43,7 @@ if (Test-Path "assets\app.ico") {
     Write-Host "assets\app.ico not found - building with the default icon"
 }
 
-python -m PyInstaller @args scripts\launcher.py
+python -m PyInstaller @pyiArgs scripts\launcher.py
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
 
 if ($OneFile) {
