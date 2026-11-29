@@ -63,9 +63,9 @@ def random_values(full=True):
     return vals
 
 
-def write_sheet(path, class_name, homeroom, teacher, subject, rows, *, header_row=9,
+def write_sheet(path, class_name, homeroom, teacher, subject, rows, *, header_row=8,
                 headers=None, extra_top_rows=0, second_sheet=False, keep_example=True,
-                meta_in_next_cell=False):
+                meta_in_same_cell=False):
     wb = Workbook()
     ws = wb.active
     ws.sheet_view.rightToLeft = True
@@ -73,16 +73,16 @@ def write_sheet(path, class_name, homeroom, teacher, subject, rows, *, header_ro
     ws["A2"] = "מוסד לדוגמה"
     ws["C2"] = "דוחו\"ת לאסיפת הורים מחצית א' תשפ\"ז"
     ws["E2"] = "מערכת לדוגמה"
-    base = 6 + extra_top_rows
-    if meta_in_next_cell:
-        ws.cell(base, 1, "שם המורה:")
-        ws.cell(base, 2, teacher)
-        ws.cell(base + 2, 1, "מקצוע:")
-        ws.cell(base + 2, 2, subject)
-    else:
+    base = 5 + extra_top_rows
+    if meta_in_same_cell:  # older style: "שם המורה: ..." written inside the label cell
         ws.cell(base, 1, f"שם המורה: {teacher}" if teacher else "שם המורה:")
-        ws.cell(base + 2, 1, f"מקצוע: {subject}" if subject else "מקצוע:")
-    ws.cell(base + 1, 1, f"כיתה: {class_name} (המורה:{homeroom})")
+        ws.cell(base + 1, 1, f"מקצוע: {subject}" if subject else "מקצוע:")
+    else:  # current template: label in column A, value in column B
+        ws.cell(base, 1, "שם המורה:")
+        ws.cell(base, 2, teacher or None)
+        ws.cell(base + 1, 1, "מקצוע:")
+        ws.cell(base + 1, 2, subject or None)
+    ws.cell(base + 2, 1, f"כיתה: {class_name} (המורה:{homeroom})")
     h = header_row + extra_top_rows
     headers = headers or HEADERS
     for j, text in enumerate(headers, start=1):
@@ -165,8 +165,8 @@ for layer, n_classes in LAYERS.items():
                 kw["extra_top_rows"] = 4
                 notes.append(f"{cls}/{fname}: שורת הכותרות נמוכה יותר מהרגיל")
             if tag == ("ט3", subjects[2]):
-                kw["meta_in_next_cell"] = True
-                notes.append(f"{cls}/{fname}: שם המורה והמקצוע כתובים בתא הסמוך")
+                kw["meta_in_same_cell"] = True
+                notes.append(f"{cls}/{fname}: מורה ומקצוע באותו תא אחרי הנקודתיים")
             if tag == ("ט3", subjects[3]):
                 kw["second_sheet"] = True
                 kw["keep_example"] = False

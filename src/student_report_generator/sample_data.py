@@ -46,15 +46,16 @@ def write_teacher_sheet(
     sheet["A1"] = "מכיל מידע רגיש לפי חוק הגנת הפרטיות - המוסר שלא כדין עובר עבירה"
     sheet["A2"] = "מוסד לדוגמה"
     sheet["C2"] = "דוחו\"ת לאסיפת הורים מחצית א'"
-    sheet["A6"] = f"שם המורה: {teacher}" if teacher else "שם המורה:"
+    # Layout of the current template: labels in column A, values in column B,
+    # table header on row 8, the template's example student on row 9.
+    sheet["A5"], sheet["B5"] = "שם המורה:", teacher or None
+    sheet["A6"], sheet["B6"] = "מקצוע:", subject or None
     sheet["A7"] = f"כיתה: {class_name} (המורה:{homeroom})"
-    sheet["A8"] = f"מקצוע: {subject}" if subject else "מקצוע:"
-    sheet["B9"], sheet["C9"] = "שם", "ת.ז."
-    sheet["D9"], sheet["E9"], sheet["F9"] = "ציונים", "נקודת החוזק", "התרשמות כללית + ביצוע מטלות"
-    sheet["B10"], sheet["C10"] = "ישראלה ישראלי- דוגמא", 123456789
-    sheet["A10"] = 1
+    sheet["B8"], sheet["C8"] = "שם", "ת.ז."
+    sheet["D8"], sheet["E8"], sheet["F8"] = "ציונים", "נקודת החוזק", "התרשמות כללית + ביצוע מטלות"
+    sheet["A9"], sheet["B9"], sheet["C9"] = 1, "ישראלה ישראלי - דוגמא", 123456789
     for offset, (name, student_id) in enumerate(students):
-        row = 11 + offset
+        row = 10 + offset
         grades, strength, impression = values.get(student_id, ("", "", ""))
         sheet.cell(row, 1, offset + 2)
         sheet.cell(row, 2, name)

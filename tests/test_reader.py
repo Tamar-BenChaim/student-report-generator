@@ -77,3 +77,32 @@ def test_corrupt_file_has_hebrew_message(tmp_path: Path):
     bad.write_bytes(b"not an excel file")
     with pytest.raises(SheetFormatError, match="פגום"):
         read_teacher_sheet(bad)
+
+
+def test_current_template_layout(tmp_path: Path):
+    # Rows 5-8 of the current template: labels in column A, values typed in column B.
+    rows = [
+        ["מכיל מידע רגיש"], ["מוסד"], [""], [""],
+        ["שם המורה:", "גב' לוי", ""],
+        ["מקצוע:", "חומש"],
+        ["כיתה: ט1 (המורה:חנה גב' קרשינסקי)"],
+        ["", "שם", "ת.ז.", "ציונים", "נקודת החוזק", "התרשמות כללית + ביצוע מטלות"],
+        ["1", "שרה כהן - דוגמא", "123456789"],
+        ["2", "רחל לוי", "234567", "95", "", ""],
+    ]
+    sheet = parse_rows(rows, tmp_path / "x.xlsx")
+    assert (sheet.teacher, sheet.subject, sheet.homeroom) == ("גב' לוי", "חומש", "חנה גב' קרשינסקי")
+    assert list(sheet.rows) == ["234567"]
+
+
+def test_previous_template_layout(tmp_path: Path):
+    # The earlier template: values after the colon, subject below the class line.
+    rows = [
+        ["שם המורה: גב' לוי"],
+        ["כיתה: ט1 (המורה:גב' כהן)"],
+        ["מקצוע: נביא"],
+        ["", "שם", "ת.ז.", "ציונים"],
+        ["1", "רחל לוי", "234567", "90"],
+    ]
+    sheet = parse_rows(rows, tmp_path / "x.xlsx")
+    assert (sheet.teacher, sheet.subject, sheet.homeroom) == ("גב' לוי", "נביא", "גב' כהן")
