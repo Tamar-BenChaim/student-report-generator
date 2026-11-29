@@ -96,14 +96,26 @@ python scripts/make_stress_data.py stress_data
 
 The list of planted cases is written to `stress_data/מה יש כאן.txt`.
 
-### Build a Windows executable
+### Build the Windows app
+
+The app is packaged with [PyInstaller](https://pyinstaller.org) and wrapped in an installer
+with [Inno Setup 6](https://jrsoftware.org/isdl.php), which adds a desktop shortcut, a Start
+menu entry and an uninstaller. No administrator rights are needed to install it.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\build_exe.ps1
+# installer: dist\installer\StudentReportGenerator-Setup-<version>.exe
+powershell -ExecutionPolicy Bypass -File scripts\build_installer.ps1
+
+# or a single portable exe without an installer: dist\StudentReportGenerator.exe
+powershell -ExecutionPolicy Bypass -File scripts\build_exe.ps1 -OneFile
 ```
 
-The result is `dist\StudentReportGenerator.exe`, a single file that runs without Python.
-Pushing a tag such as `v1.0.0` builds it on GitHub Actions and attaches it to the release.
+To use a custom icon, put it in `assets/app.ico` (see [assets/README.md](assets/README.md)).
+It is applied to the window, the executable, the installer and the shortcut.
+
+Publishing a GitHub release with a tag such as `v1.0.0` builds both files on GitHub Actions
+and attaches them to the release. The same workflow can be started by hand from the
+**Actions** tab ("Build Windows app" → "Run workflow").
 
 ## Project structure
 
@@ -116,9 +128,12 @@ src/student_report_generator/
 ├── generator.py      runs a full generation and writes the summary workbook
 ├── sample_data.py    fictional data for demos and tests
 ├── app.py            application entry point
+├── resources.py      locates bundled files such as the icon
 └── gui/main_window.py  PySide6 interface (runs generation on a worker thread)
 tests/                pytest suite, including an off-screen GUI test
 scripts/              sample data, screenshots and the Windows build
+installer/            Inno Setup script for the Windows installer
+assets/               application icon (app.ico)
 ```
 
 The core (`reader`, `collector`, `generator`, `docx_writer`) has no dependency on the GUI,
