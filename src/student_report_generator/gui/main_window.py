@@ -265,6 +265,9 @@ class MainWindow(QMainWindow):
             self.output_edit.setText(path)
 
     def _reload_classes(self) -> None:
+        """Re-read the class folders, keeping the current layer/class choice if it still exists."""
+        wanted_layer = self.layer_combo.currentData()
+        wanted_class = self.class_combo.currentData()
         text = self.source_edit.text().strip()
         self._classes = []
         if text:
@@ -277,15 +280,17 @@ class MainWindow(QMainWindow):
         self.layer_combo.addItem("כל השכבות", ALL)
         for layer in dict.fromkeys(c.layer for c in self._classes):
             self.layer_combo.addItem(layer, layer)
+        self.layer_combo.setCurrentIndex(max(0, self.layer_combo.findData(wanted_layer)))
         self.layer_combo.blockSignals(False)
-        self._fill_class_combo()
+        self._fill_class_combo(keep=wanted_class)
         if text and not self._classes:
             self.summary_label.setText("לא נמצאו תיקיות כיתות. בתיקייה הראשית צריכות להיות "
                                        "תיקיות שכבות, ובתוכן תיקיות כיתות.")
         elif self._classes:
             self.summary_label.setText(f"נמצאו {len(self._classes)} כיתות.")
 
-    def _fill_class_combo(self) -> None:
+    def _fill_class_combo(self, *_args, keep: str | None = None) -> None:
+        """List the classes of the chosen layer; reselect ``keep`` if it is among them."""
         layer = self.layer_combo.currentData()
         self.class_combo.clear()
         if layer in (None, ALL):
@@ -297,6 +302,8 @@ class MainWindow(QMainWindow):
         for folder in self._classes:
             if folder.layer == layer:
                 self.class_combo.addItem(folder.name, folder.name)
+        if keep is not None:
+            self.class_combo.setCurrentIndex(max(0, self.class_combo.findData(keep)))
 
     def _selected_classes(self) -> list[ClassFolder]:
         layer = self.layer_combo.currentData()
@@ -360,10 +367,10 @@ class MainWindow(QMainWindow):
     def _set_running(self, running: bool) -> None:
         self.run_button.setEnabled(not running)
         self.stop_button.setEnabled(running)
-        for widget in (self.source_edit, self.output_edit, self.layer_combo, self.class_combo):
+        for widget in (self.source_edit, self.output_edit, self.layer_combo):
             widget.setEnabled(not running)
-        if not running:
-            self._fill_class_combo()
+        all_layers = self.layer_combo.currentData() in (None, ALL)
+        self.class_combo.setEnabled(not running and not all_layers)
 
     @Slot(int, int, str)
     def _on_progress(self, done: int, total: int, name: str) -> None:
