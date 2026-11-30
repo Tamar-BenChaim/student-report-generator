@@ -1,4 +1,4 @@
-# Student Report Generator
+# <img src="docs/icon.png" width="40" align="center" alt=""> Student Report Generator
 
 [![CI](https://github.com/Tamar-BenChaim/student-report-generator/actions/workflows/ci.yml/badge.svg)](https://github.com/Tamar-BenChaim/student-report-generator/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
