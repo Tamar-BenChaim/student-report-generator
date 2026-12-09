@@ -168,20 +168,23 @@ def build_class(folder: ClassFolder) -> ClassResult:
             warn(f"{sheet.subject}: הקובץ לא מולא.")
         statuses.append(status)
 
+    # A teacher appears in a student's report only if she wrote something about her.
     reports: list[StudentReport] = []
     for student_id in ordered_ids:
-        entries = []
-        for sheet in sheets:
-            row = sheet.rows.get(student_id)
-            entries.append(
-                SubjectEntry(
-                    subject=sheet.subject,
-                    teacher=sheet.teacher,
-                    grades=row.grades if row else "",
-                    strength=row.strength if row else "",
-                    impression=row.impression if row else "",
-                )
+        entries = [
+            SubjectEntry(
+                subject=sheet.subject,
+                teacher=sheet.teacher,
+                grades=row.grades,
+                strength=row.strength,
+                impression=row.impression,
             )
+            for sheet in sheets
+            if (row := sheet.rows.get(student_id)) is not None and row.is_filled
+        ]
+        if not entries:
+            warn(f'אף מורה לא מילאה דבר על "{roster[student_id]}" (ת.ז. {student_id}). '
+                 "בדוח שלה יופיע: לא התקבלו נתונים מהמורות.")
         reports.append(
             StudentReport(
                 student_id=student_id,

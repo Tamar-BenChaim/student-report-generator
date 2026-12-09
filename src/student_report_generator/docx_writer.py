@@ -192,6 +192,10 @@ def _add_card(doc, report: StudentReport, settings: ReportSettings, new_page: bo
 
     _paragraph(doc, space_after=6)
 
+    if not report.entries:
+        _paragraph(doc, "לא התקבלו נתונים מהמורות.", size=11, color=LABEL_GRAY)
+        return
+
     table = doc.add_table(rows=1, cols=len(COLUMNS))
     table.style = doc.styles["Table Grid"]
     _rtl_table(table)

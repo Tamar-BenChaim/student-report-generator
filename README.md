@@ -20,6 +20,8 @@ documents ready to print.
 - **One click for the whole school**, or a single grade level or class.
 - **Two output modes:** a Word file per student, or one Word file per class with a page per
   student (convenient for printing). A third mode only checks which teachers have finished.
+- **Only what was written:** a student's report lists only the teachers who filled in
+  something about her; a teacher who left her row empty is not shown.
 - **Completeness check:** a table showing, for each teacher's file, how many students were
   filled in. Incomplete files are highlighted, and a double-click opens the file.
 - **Warnings** for empty files, unreadable or unsupported files, missing subject names, and an
