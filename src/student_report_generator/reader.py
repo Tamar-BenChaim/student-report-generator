@@ -54,6 +54,17 @@ def normalize_id(raw: str) -> str:
     return re.sub(r"\D", "", raw).lstrip("0")
 
 
+_TITLE = re.compile(r"(?:^|\s)(?:ה?גב\s*['׳\"״]|גברת|מרת|הרבנית)(?=\s|$)")
+
+
+def with_title(name: str) -> str:
+    """Prefix a teacher's name with "גב'" unless it already has a title."""
+    name = " ".join(name.split())
+    if not name or _TITLE.search(name):
+        return name
+    return f"גב' {name}"
+
+
 def normalize_name(name: str) -> str:
     """Name used only for comparing spellings between teachers."""
     return re.sub(r"[\s\-'\"״׳]", "", name)
@@ -115,14 +126,14 @@ def parse_rows(rows: list[list[str]], path: Path) -> TeacherSheet:
         for cell in row:
             match = _HOMEROOM.search(cell)
             if match:
-                homeroom = match.group(1).strip()
+                homeroom = with_title(match.group(1).strip())
                 break
         if homeroom:
             break
 
     sheet = TeacherSheet(
         path=path,
-        teacher=_meta_value(top, "שם המורה"),
+        teacher=with_title(_meta_value(top, "שם המורה")),
         subject=_meta_value(top, "מקצוע"),
         homeroom=homeroom,
         rows={},

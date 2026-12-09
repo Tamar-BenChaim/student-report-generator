@@ -106,3 +106,33 @@ def test_previous_template_layout(tmp_path: Path):
     ]
     sheet = parse_rows(rows, tmp_path / "x.xlsx")
     assert (sheet.teacher, sheet.subject, sheet.homeroom) == ("גב' לוי", "נביא", "גב' כהן")
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("לוי", "גב' לוי"),
+    ("רחל  לוי", "גב' רחל לוי"),
+    ("גב' לוי", "גב' לוי"),
+    ("גב׳ לוי", "גב׳ לוי"),
+    ("גב ' לוי", "גב ' לוי"),
+    ("הגב' לוי", "הגב' לוי"),
+    ("גברת לוי", "גברת לוי"),
+    ("חנה גב' קרשינסקי", "חנה גב' קרשינסקי"),
+    ("גבריאלי", "גב' גבריאלי"),
+    ("", ""),
+])
+def test_with_title(raw, expected):
+    from student_report_generator.reader import with_title
+
+    assert with_title(raw) == expected
+
+
+def test_teacher_and_homeroom_get_title():
+    rows = [
+        ["שם המורה:", "לוי"],
+        ["מקצוע:", "חומש"],
+        ["כיתה: ט1 (המורה:כהן)"],
+        ["", "שם", "ת.ז."],
+    ]
+    sheet = parse_rows(rows, Path("x.xlsx"))
+    assert sheet.teacher == "גב' לוי"
+    assert sheet.homeroom == "גב' כהן"
