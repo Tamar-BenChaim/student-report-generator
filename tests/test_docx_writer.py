@@ -1,3 +1,4 @@
+import pytest
 from docx import Document
 from docx.oxml.ns import qn
 
@@ -72,7 +73,7 @@ def test_logo_in_header_top_left(tmp_path):
     images = _header_images(doc)
     assert len(images) == 1  # one header, repeated on every page
     width, height = images[0]
-    assert abs(height - Cm(1.8)) <= 1 and width <= Cm(5) + 1
+    assert abs(height - Cm(2.8)) <= 1 and width <= Cm(7.5) + 1  # "medium" is the default
     assert len(doc.inline_shapes) == 0  # nothing in the body itself
 
 
@@ -83,7 +84,7 @@ def test_wide_logo_is_limited_by_width(tmp_path):
     report = StudentReport("1", "רחל", "ט1", "", [])
     path = write_reports([report], tmp_path / "r.docx", ReportSettings(logo=logo))
     width, height = _header_images(Document(path))[0]
-    assert abs(width - Cm(5)) <= 1 and height < Cm(1.8)
+    assert abs(width - Cm(7.5)) <= 1 and height < Cm(2.8)
 
 
 def test_no_logo_leaves_header_empty(tmp_path):
@@ -107,3 +108,16 @@ def test_bad_logo_is_rejected(tmp_path):
     fake.write_bytes(b"not an image")
     with pytest.raises(LogoError, match="פגום"):
         check_logo(fake)
+
+
+@pytest.mark.parametrize("size,box", [("small", (5.0, 1.8)), ("medium", (7.5, 2.8)),
+                                      ("large", (10.0, 3.7))])
+def test_logo_sizes(tmp_path, size, box):
+    from docx.shared import Cm
+
+    logo = _make_png(tmp_path / "logo.png", 2000, 745)  # proportions of a real school logo
+    report = StudentReport("1", "רחל", "ט1", "", [])
+    path = write_reports([report], tmp_path / "r.docx", ReportSettings(logo=logo, logo_size=size))
+    width, height = _header_images(Document(path))[0]
+    assert width <= Cm(box[0]) + 1 and height <= Cm(box[1]) + 1
+    assert abs(width - Cm(box[0])) <= 1 or abs(height - Cm(box[1])) <= 1

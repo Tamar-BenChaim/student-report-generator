@@ -13,7 +13,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
-from .models import ReportSettings, StudentReport
+from .models import LOGO_SIZES, ReportSettings, StudentReport
 
 FONT = "Arial"
 HEAD_FILL = "E3ECEA"
@@ -149,8 +149,6 @@ def _rtl_table(table) -> None:
 
 
 LOGO_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".bmp"}
-LOGO_MAX_HEIGHT_CM = 1.8
-LOGO_MAX_WIDTH_CM = 5.0
 
 
 class LogoError(Exception):
@@ -169,16 +167,17 @@ def check_logo(path: Path) -> None:
         raise LogoError("לא ניתן לקרוא את קובץ הלוגו. ייתכן שהוא פגום.") from exc
 
 
-def _logo_size(path: Path) -> dict:
-    """Fit the logo in a 5 x 1.8 cm box, keeping its proportions."""
+def _logo_size(path: Path, size: str) -> dict:
+    """Fit the logo in the box chosen for ``size``, keeping its proportions."""
+    max_width, max_height = LOGO_SIZES.get(size, LOGO_SIZES["medium"])
     image = DocxImage.from_file(str(path))
     ratio = image.px_width / image.px_height if image.px_height else 1
-    if ratio * LOGO_MAX_HEIGHT_CM > LOGO_MAX_WIDTH_CM:
-        return {"width": Cm(LOGO_MAX_WIDTH_CM)}
-    return {"height": Cm(LOGO_MAX_HEIGHT_CM)}
+    if ratio * max_height > max_width:
+        return {"width": Cm(max_width)}
+    return {"height": Cm(max_height)}
 
 
-def _add_logo(doc, path: Path) -> None:
+def _add_logo(doc, path: Path, size: str) -> None:
     """Put the logo in the page header, at the top left of every page."""
     check_logo(path)
     paragraph = doc.sections[0].header.paragraphs[0]
@@ -186,7 +185,7 @@ def _add_logo(doc, path: Path) -> None:
     # A left-to-right paragraph, so "left" means the physical left edge of the page.
     _set_child(ppr, "bidi", _PPR_ORDER, val="0")
     paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    paragraph.add_run().add_picture(str(path), **_logo_size(path))
+    paragraph.add_run().add_picture(str(path), **_logo_size(path, size))
 
 
 def _set_widths(table, widths_cm: list[float]) -> None:
@@ -272,7 +271,7 @@ def build_document(reports: list[StudentReport], settings: ReportSettings):
     for paragraph in list(doc.paragraphs):
         paragraph._p.getparent().remove(paragraph._p)
     if settings.logo:
-        _add_logo(doc, settings.logo)
+        _add_logo(doc, settings.logo, settings.logo_size)
     for index, report in enumerate(reports):
         _add_card(doc, report, settings, new_page=index > 0)
     doc.core_properties.title = settings.title

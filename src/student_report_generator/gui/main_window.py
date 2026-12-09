@@ -33,7 +33,8 @@ from .. import __version__
 from ..collector import discover_classes
 from ..docx_writer import LogoError, check_logo
 from ..generator import OutputMode, RunSummary, generate
-from ..models import ClassFolder, ClassResult, ReportSettings
+from ..models import LOGO_SIZES, ClassFolder, ClassResult, ReportSettings
+from .logo import prepare_logo, readable_suffixes
 
 ALL = "__all__"
 WARN_COLOR = QColor("#FBEFD9")
@@ -146,7 +147,8 @@ class MainWindow(QMainWindow):
         box.setContentsMargins(0, 0, 0, 0)
         self.logo_edit = QLineEdit()
         self.logo_edit.setReadOnly(True)
-        self.logo_edit.setPlaceholderText("ללא לוגו. הלוגו יופיע בפינה השמאלית העליונה של כל דוח")
+        self.logo_edit.setPlaceholderText("ללא לוגו")
+        self.logo_edit.setToolTip("הלוגו יופיע בפינה השמאלית העליונה של כל דוח")
         self.logo_edit.setLayoutDirection(Qt.LeftToRight)
         self.logo_preview = QLabel()
         self.logo_preview.setFixedSize(90, 36)
@@ -155,8 +157,17 @@ class MainWindow(QMainWindow):
         choose.clicked.connect(self._choose_logo)
         self.logo_clear_button = QPushButton("הסרה")
         self.logo_clear_button.clicked.connect(lambda: self._set_logo(""))
+        self.logo_size_combo = QComboBox()
+        for key, text in (("small", "קטן"), ("medium", "בינוני"), ("large", "גדול")):
+            width, height = LOGO_SIZES[key]
+            self.logo_size_combo.addItem(text, key)
+            self.logo_size_combo.setItemData(
+                self.logo_size_combo.count() - 1,
+                f"עד {width:g} ס\"מ רוחב ו־{height:g} ס\"מ גובה", Qt.ToolTipRole)
         box.addWidget(self.logo_edit, stretch=1)
         box.addWidget(self.logo_preview)
+        box.addWidget(QLabel("גודל:"))
+        box.addWidget(self.logo_size_combo)
         box.addWidget(choose)
         box.addWidget(self.logo_clear_button)
         form.addRow("לוגו:", row)
@@ -164,16 +175,16 @@ class MainWindow(QMainWindow):
 
     def _choose_logo(self) -> None:
         start = self.logo_edit.text() or str(Path.home())
-        path, _ = QFileDialog.getOpenFileName(
-            self, "בחירת לוגו", start, "תמונות (*.png *.jpg *.jpeg *.gif *.bmp)")
+        patterns = " ".join(f"*.{suffix}" for suffix in readable_suffixes())
+        path, _ = QFileDialog.getOpenFileName(self, "בחירת לוגו", start, f"תמונות ({patterns})")
         if not path:
             return
         try:
-            check_logo(Path(path))
+            usable = prepare_logo(Path(path))  # converts WEBP, SVG, TIFF ... to PNG
         except LogoError as exc:
             QMessageBox.warning(self, "לוגו", str(exc))
             return
-        self._set_logo(path)
+        self._set_logo(str(usable))
 
     def _set_logo(self, path: str) -> None:
         self.logo_edit.setText(path)
@@ -272,6 +283,8 @@ class MainWindow(QMainWindow):
         self.institution_edit.setText(s.value("institution", ""))
         self.title_edit.setText(s.value("title", 'דו"ח לאסיפת הורים'))
         self._set_logo(s.value("logo", ""))
+        size_index = self.logo_size_combo.findData(s.value("logo_size", "medium"))
+        self.logo_size_combo.setCurrentIndex(max(0, size_index))
         wanted = s.value("mode", OutputMode.PER_STUDENT.value)
         for button in self.mode_group.buttons():
             button.setChecked(button.property("mode") == wanted)
@@ -284,6 +297,7 @@ class MainWindow(QMainWindow):
         s.setValue("institution", self.institution_edit.text().strip())
         s.setValue("title", self.title_edit.text().strip())
         s.setValue("logo", self.logo_edit.text().strip())
+        s.setValue("logo_size", self.logo_size_combo.currentData())
         s.setValue("mode", self._mode().value)
 
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt naming)
@@ -393,6 +407,7 @@ class MainWindow(QMainWindow):
             institution=self.institution_edit.text().strip(),
             title=self.title_edit.text().strip(),
             logo=logo,
+            logo_size=self.logo_size_combo.currentData(),
         )
         self.status_table.setRowCount(0)
         self.issues_list.clear()

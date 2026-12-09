@@ -110,6 +110,14 @@ class ClassResult:
     issues: list[Issue]
 
 
+# Largest box the logo may fill, in cm (width, height); the logo keeps its proportions.
+LOGO_SIZES: dict[str, tuple[float, float]] = {
+    "small": (5.0, 1.8),
+    "medium": (7.5, 2.8),
+    "large": (10.0, 3.7),
+}
+
+
 @dataclass
 class ReportSettings:
     """What is printed at the top of every report."""
@@ -117,3 +125,4 @@ class ReportSettings:
     institution: str = ""
     title: str = "דו\"ח לאסיפת הורים"
     logo: Path | None = None  # printed at the top left of every report page
+    logo_size: str = "medium"  # a key of LOGO_SIZES
