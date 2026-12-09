@@ -112,7 +112,8 @@ class ClassResult:
 
 @dataclass
 class ReportSettings:
-    """Texts printed at the top of every report."""
+    """What is printed at the top of every report."""
 
     institution: str = ""
     title: str = "דו\"ח לאסיפת הורים"
+    logo: Path | None = None  # printed at the top left of every report page

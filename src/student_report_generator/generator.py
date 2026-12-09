@@ -13,7 +13,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 
 from .collector import build_class
-from .docx_writer import write_reports
+from .docx_writer import check_logo, write_reports
 from .models import ClassFolder, ClassResult, Issue, ReportSettings
 
 
@@ -125,6 +125,8 @@ def generate(
     created. It is ignored (and may be ``None``) in ``CHECK_ONLY`` mode.
     """
     out: Path | None = None
+    if mode is not OutputMode.CHECK_ONLY and settings.logo:
+        check_logo(settings.logo)  # fail before creating any folder
     if mode is not OutputMode.CHECK_ONLY:
         if output_parent is None:
             raise ValueError("output_parent is required unless mode is CHECK_ONLY")

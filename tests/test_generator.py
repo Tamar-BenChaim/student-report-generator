@@ -64,3 +64,18 @@ def test_stop_and_progress(sample_root, tmp_path):
 def test_safe_filename():
     assert safe_filename('ט1 - רחל "לוי"?') == "ט1 - רחל לוי"
     assert safe_filename("...") == "ללא שם"
+
+
+def test_bad_logo_fails_before_creating_output(sample_root, tmp_path):
+    import pytest
+
+    from student_report_generator.docx_writer import LogoError
+
+    out = tmp_path / "out"
+    out.mkdir()
+    settings = ReportSettings("מוסד", "כותרת", logo=tmp_path / "missing.png")
+    with pytest.raises(LogoError):
+        generate(discover_classes(sample_root), OutputMode.PER_CLASS, out, settings)
+    assert list(out.iterdir()) == []
+    # the completeness check does not need the logo
+    generate(discover_classes(sample_root), OutputMode.CHECK_ONLY, None, settings)

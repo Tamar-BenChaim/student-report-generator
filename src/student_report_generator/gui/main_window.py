@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QSettings, Qt, QThread, QUrl, Signal, Slot
-from PySide6.QtGui import QBrush, QColor, QDesktopServices
+from PySide6.QtGui import QBrush, QColor, QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 
 from .. import __version__
 from ..collector import discover_classes
+from ..docx_writer import LogoError, check_logo
 from ..generator import OutputMode, RunSummary, generate
 from ..models import ClassFolder, ClassResult, ReportSettings
 
@@ -139,7 +140,50 @@ class MainWindow(QMainWindow):
         self.title_edit = QLineEdit()
         form.addRow("שם המוסד:", self.institution_edit)
         form.addRow("כותרת:", self.title_edit)
+
+        row = QWidget()
+        box = QHBoxLayout(row)
+        box.setContentsMargins(0, 0, 0, 0)
+        self.logo_edit = QLineEdit()
+        self.logo_edit.setReadOnly(True)
+        self.logo_edit.setPlaceholderText("ללא לוגו. הלוגו יופיע בפינה השמאלית העליונה של כל דוח")
+        self.logo_edit.setLayoutDirection(Qt.LeftToRight)
+        self.logo_preview = QLabel()
+        self.logo_preview.setFixedSize(90, 36)
+        self.logo_preview.setAlignment(Qt.AlignCenter)
+        choose = QPushButton("בחירה…")
+        choose.clicked.connect(self._choose_logo)
+        self.logo_clear_button = QPushButton("הסרה")
+        self.logo_clear_button.clicked.connect(lambda: self._set_logo(""))
+        box.addWidget(self.logo_edit, stretch=1)
+        box.addWidget(self.logo_preview)
+        box.addWidget(choose)
+        box.addWidget(self.logo_clear_button)
+        form.addRow("לוגו:", row)
         return group
+
+    def _choose_logo(self) -> None:
+        start = self.logo_edit.text() or str(Path.home())
+        path, _ = QFileDialog.getOpenFileName(
+            self, "בחירת לוגו", start, "תמונות (*.png *.jpg *.jpeg *.gif *.bmp)")
+        if not path:
+            return
+        try:
+            check_logo(Path(path))
+        except LogoError as exc:
+            QMessageBox.warning(self, "לוגו", str(exc))
+            return
+        self._set_logo(path)
+
+    def _set_logo(self, path: str) -> None:
+        self.logo_edit.setText(path)
+        self.logo_clear_button.setEnabled(bool(path))
+        pixmap = QPixmap(path) if path else QPixmap()
+        if pixmap.isNull():
+            self.logo_preview.clear()
+        else:
+            self.logo_preview.setPixmap(pixmap.scaled(
+                self.logo_preview.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
 
     def _build_run_box(self) -> QGroupBox:
         group = QGroupBox("הפקה")
@@ -227,6 +271,7 @@ class MainWindow(QMainWindow):
         self.output_edit.setText(s.value("output", ""))
         self.institution_edit.setText(s.value("institution", ""))
         self.title_edit.setText(s.value("title", 'דו"ח לאסיפת הורים'))
+        self._set_logo(s.value("logo", ""))
         wanted = s.value("mode", OutputMode.PER_STUDENT.value)
         for button in self.mode_group.buttons():
             button.setChecked(button.property("mode") == wanted)
@@ -238,6 +283,7 @@ class MainWindow(QMainWindow):
         s.setValue("output", self.output_edit.text().strip())
         s.setValue("institution", self.institution_edit.text().strip())
         s.setValue("title", self.title_edit.text().strip())
+        s.setValue("logo", self.logo_edit.text().strip())
         s.setValue("mode", self._mode().value)
 
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt naming)
@@ -334,11 +380,19 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, "חסרה תיקייה", "בחרי תיקייה לשמירת הדוחות.")
                 return
             output_parent = Path(text)
+        logo = Path(self.logo_edit.text()) if self.logo_edit.text().strip() else None
+        if logo and mode is not OutputMode.CHECK_ONLY:
+            try:
+                check_logo(logo)
+            except LogoError as exc:
+                QMessageBox.warning(self, "לוגו", f"{exc}\nבחרי לוגו אחר או הסירי אותו.")
+                return
         self._save_settings()
 
         settings = ReportSettings(
             institution=self.institution_edit.text().strip(),
             title=self.title_edit.text().strip(),
+            logo=logo,
         )
         self.status_table.setRowCount(0)
         self.issues_list.clear()

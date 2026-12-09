@@ -20,6 +20,7 @@ documents ready to print.
 - **One click for the whole school**, or a single grade level or class.
 - **Two output modes:** a Word file per student, or one Word file per class with a page per
   student (convenient for printing). A third mode only checks which teachers have finished.
+- **Logo:** an optional school logo (PNG, JPG, GIF or BMP) at the top left of every page.
 - **Only what was written:** a student's report lists only the teachers who filled in
   something about her; a teacher who left her row empty is not shown.
 - **Completeness check:** a table showing, for each teacher's file, how many students were

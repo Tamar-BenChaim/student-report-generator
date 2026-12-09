@@ -7,6 +7,8 @@ from pathlib import Path
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.image.exceptions import UnrecognizedImageError
+from docx.image.image import Image as DocxImage
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
@@ -146,6 +148,47 @@ def _rtl_table(table) -> None:
     table.autofit = False
 
 
+LOGO_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".bmp"}
+LOGO_MAX_HEIGHT_CM = 1.8
+LOGO_MAX_WIDTH_CM = 5.0
+
+
+class LogoError(Exception):
+    """The chosen logo file cannot be placed in the report."""
+
+
+def check_logo(path: Path) -> None:
+    """Raise :class:`LogoError` with a Hebrew message if ``path`` is not a usable image."""
+    if not path.is_file():
+        raise LogoError(f"קובץ הלוגו לא נמצא: {path}")
+    if path.suffix.lower() not in LOGO_SUFFIXES:
+        raise LogoError("הלוגו צריך להיות תמונה מסוג PNG, JPG, GIF או BMP.")
+    try:
+        DocxImage.from_file(str(path))
+    except (UnrecognizedImageError, OSError, ValueError) as exc:
+        raise LogoError("לא ניתן לקרוא את קובץ הלוגו. ייתכן שהוא פגום.") from exc
+
+
+def _logo_size(path: Path) -> dict:
+    """Fit the logo in a 5 x 1.8 cm box, keeping its proportions."""
+    image = DocxImage.from_file(str(path))
+    ratio = image.px_width / image.px_height if image.px_height else 1
+    if ratio * LOGO_MAX_HEIGHT_CM > LOGO_MAX_WIDTH_CM:
+        return {"width": Cm(LOGO_MAX_WIDTH_CM)}
+    return {"height": Cm(LOGO_MAX_HEIGHT_CM)}
+
+
+def _add_logo(doc, path: Path) -> None:
+    """Put the logo in the page header, at the top left of every page."""
+    check_logo(path)
+    paragraph = doc.sections[0].header.paragraphs[0]
+    ppr = paragraph._p.get_or_add_pPr()
+    # A left-to-right paragraph, so "left" means the physical left edge of the page.
+    _set_child(ppr, "bidi", _PPR_ORDER, val="0")
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    paragraph.add_run().add_picture(str(path), **_logo_size(path))
+
+
 def _set_widths(table, widths_cm: list[float]) -> None:
     """Fix column widths so Word and LibreOffice both respect them."""
     twips = [round(w * 567) for w in widths_cm]
@@ -228,6 +271,8 @@ def build_document(reports: list[StudentReport], settings: ReportSettings):
     # A new document starts with one empty paragraph; reuse the space.
     for paragraph in list(doc.paragraphs):
         paragraph._p.getparent().remove(paragraph._p)
+    if settings.logo:
+        _add_logo(doc, settings.logo)
     for index, report in enumerate(reports):
         _add_card(doc, report, settings, new_page=index > 0)
     doc.core_properties.title = settings.title

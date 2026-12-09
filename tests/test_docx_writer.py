@@ -29,3 +29,81 @@ def test_report_without_entries_has_no_subject_table(tmp_path):
     doc = Document(path)
     assert len(doc.tables) == 1  # only the name/class box
     assert any("לא התקבלו נתונים" in p.text for p in doc.paragraphs)
+
+
+def _make_png(path, width, height):
+    """A minimal valid PNG, so the tests do not depend on Pillow."""
+    import struct
+    import zlib
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(
+            ">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    raw = b"".join(b"\x00" + b"\xff\xff\xff" * width for _ in range(height))
+    png = (b"\x89PNG\r\n\x1a\n"
+           + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+    path.write_bytes(png)
+    return path
+
+
+def _header_images(doc):
+    """(width, height) in EMU of each picture in the first section's header."""
+    extents = doc.sections[0].header._element.xpath(".//wp:inline/wp:extent")
+    return [(int(e.get("cx")), int(e.get("cy"))) for e in extents]
+
+
+def test_logo_in_header_top_left(tmp_path):
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Cm
+
+    logo = _make_png(tmp_path / "logo.png", 200, 100)
+    reports = [StudentReport(str(i), f"תלמידה {i}", "ט1", "", [SubjectEntry("חומש", "גב' א", "90")])
+               for i in range(3)]
+    path = write_reports(reports, tmp_path / "r.docx", ReportSettings("מוסד", "כותרת", logo=logo))
+    doc = Document(path)
+
+    header = doc.sections[0].header
+    assert not header.is_linked_to_previous
+    paragraph = header.paragraphs[0]
+    assert paragraph.alignment == WD_ALIGN_PARAGRAPH.LEFT
+    assert paragraph._p.pPr.find(qn("w:bidi")).get(qn("w:val")) == "0"
+    images = _header_images(doc)
+    assert len(images) == 1  # one header, repeated on every page
+    width, height = images[0]
+    assert abs(height - Cm(1.8)) <= 1 and width <= Cm(5) + 1
+    assert len(doc.inline_shapes) == 0  # nothing in the body itself
+
+
+def test_wide_logo_is_limited_by_width(tmp_path):
+    from docx.shared import Cm
+
+    logo = _make_png(tmp_path / "wide.png", 1000, 50)
+    report = StudentReport("1", "רחל", "ט1", "", [])
+    path = write_reports([report], tmp_path / "r.docx", ReportSettings(logo=logo))
+    width, height = _header_images(Document(path))[0]
+    assert abs(width - Cm(5)) <= 1 and height < Cm(1.8)
+
+
+def test_no_logo_leaves_header_empty(tmp_path):
+    report = StudentReport("1", "רחל", "ט1", "", [])
+    path = write_reports([report], tmp_path / "r.docx", ReportSettings())
+    assert _header_images(Document(path)) == []
+
+
+def test_bad_logo_is_rejected(tmp_path):
+    import pytest
+
+    from student_report_generator.docx_writer import LogoError, check_logo
+
+    with pytest.raises(LogoError, match="לא נמצא"):
+        check_logo(tmp_path / "missing.png")
+    svg = tmp_path / "logo.svg"
+    svg.write_text("<svg/>")
+    with pytest.raises(LogoError, match="PNG"):
+        check_logo(svg)
+    fake = tmp_path / "fake.png"
+    fake.write_bytes(b"not an image")
+    with pytest.raises(LogoError, match="פגום"):
+        check_logo(fake)
