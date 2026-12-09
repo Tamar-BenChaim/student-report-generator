@@ -29,6 +29,14 @@ COLUMNS = [
     ("התרשמות כללית + ביצוע מטלות", 5.2),
 ]
 
+# The homeroom teacher's table: only the columns she actually filled are printed,
+# and the free-text columns share whatever width the grades column leaves.
+HOMEROOM_COLUMNS = [
+    ("grades", "ציונים", 2.0),
+    ("strength", "נקודת החוזק", 6.0),
+    ("impression", "התרשמות כללית + ביצוע מטלות", 9.0),
+]
+
 # Word rejects files whose child elements are out of schema order, so every
 # element we add by hand is inserted according to these lists.
 _PPR_ORDER = [
@@ -234,10 +242,47 @@ def _add_card(doc, report: StudentReport, settings: ReportSettings, new_page: bo
 
     _paragraph(doc, space_after=6)
 
-    if not report.entries:
+    if not report.has_data:
         _paragraph(doc, "לא התקבלו נתונים מהמורות.", size=11, color=LABEL_GRAY)
         return
 
+    if report.homeroom_entry:
+        _add_homeroom_table(doc, report.homeroom_entry)
+        if report.entries:
+            _paragraph(doc, space_after=6)
+    if report.entries:
+        _add_subjects_table(doc, report)
+
+
+def _add_homeroom_table(doc, entry) -> None:
+    """A separate table with what the homeroom teacher wrote, above the subjects."""
+    columns = [c for c in HOMEROOM_COLUMNS if getattr(entry, c[0])]
+    text_width = sum(w for key, _, w in columns if key != "grades")
+    free = 17 - sum(w for key, _, w in columns if key == "grades")
+    widths = [w if key == "grades" else w * free / text_width for key, _, w in columns]
+
+    table = doc.add_table(rows=3, cols=len(columns))
+    table.style = doc.styles["Table Grid"]
+    _rtl_table(table)
+    title = table.rows[0].cells[0]
+    if len(columns) > 1:
+        title = title.merge(table.rows[0].cells[-1])
+    _shade(title, HEAD_FILL)
+    _run(_pad(_cell_paragraph(title)), f"דבר המחנכת, {entry.teacher}", size=11, bold=True)
+    for index, (key, header, _) in enumerate(columns):
+        head, body = table.rows[1].cells[index], table.rows[2].cells[index]
+        _shade(head, INFO_FILL)
+        head_paragraph = _pad(_cell_paragraph(head))
+        _run(head_paragraph, header, size=10, bold=True)
+        body_paragraph = _pad(_cell_paragraph(body))
+        _run(body_paragraph, getattr(entry, key), size=10.5)
+        if key == "grades":
+            head_paragraph.alignment = body_paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    _set_widths(table, widths)
+    title.width = Cm(17)
+
+
+def _add_subjects_table(doc, report: StudentReport) -> None:
     table = doc.add_table(rows=1, cols=len(COLUMNS))
     table.style = doc.styles["Table Grid"]
     _rtl_table(table)

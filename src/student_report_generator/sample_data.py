@@ -24,6 +24,15 @@ STRENGTHS = ["השתתפות פעילה", "הבנה מעמיקה", "כתיבה �
 IMPRESSIONS = ["מגישה את כל המטלות בזמן", "תלמידה רצינית ומשקיעה", "מומלץ לחזור על החומר בבית",
                "חסרה עבודה אחת להגשה", "מתקדמת יפה", "כדאי להקפיד על סיכומים"]
 
+HOMEROOM_STRENGTHS = ["אחראית ומסורה", "חברה טובה ורגישה", "בעלת מידות טובות",
+                      "יוזמת ופעילה בכיתה", "שקדנית ומתמידה"]
+HOMEROOM_NOTES = [
+    "משתלבת יפה בחברה ומשמשת דוגמה לחברותיה.",
+    "השנה ניכרת התקדמות יפה בהתמדה ובסדר.",
+    "לוקחת חלק פעיל בפעילויות הכיתה ובחסד.",
+    "כדאי לעודד אותה להשתתף יותר בשיעורים.",
+]
+
 
 def write_teacher_sheet(
     path: Path,
@@ -73,7 +82,9 @@ def make_sample_tree(root: Path, seed: int = 7) -> Path:
 
     * ט1 / אנגלית is left completely empty;
     * ט1 / היסטוריה is missing three students;
-    * in ט2 one teacher spells a student's name differently.
+    * in ט2 one teacher spells a student's name differently;
+    * the homeroom teachers of ט1 and י1 also wrote a report on their class
+      (subject "חינוך"), skipping a few students.
     """
     rng = random.Random(seed)
     layout = {"ט": ["ט1", "ט2"], "י": ["י1"]}
@@ -105,5 +116,15 @@ def make_sample_tree(root: Path, seed: int = 7) -> Path:
                 write_teacher_sheet(
                     root / layer / class_name / f"{file_stem}.xlsx",
                     class_name, homeroom, teacher, subject, listed, values,
+                )
+            if class_name in ("ט1", "י1"):
+                own = random.Random(f"{seed}-{class_name}")  # keeps the other data unchanged
+                notes = {
+                    sid: ("", own.choice(HOMEROOM_STRENGTHS), own.choice(HOMEROOM_NOTES))
+                    for _, sid in students[:-2]
+                }
+                write_teacher_sheet(
+                    root / layer / class_name / "מחנכת.xlsx",
+                    class_name, homeroom, homeroom, "חינוך", students, notes,
                 )
     return root

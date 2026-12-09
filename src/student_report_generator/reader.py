@@ -65,6 +65,12 @@ def with_title(name: str) -> str:
     return f"גב' {name}"
 
 
+def same_teacher(a: str, b: str) -> bool:
+    """Whether two spellings name the same teacher, ignoring titles and punctuation."""
+    a, b = _TITLE.sub(" ", a), _TITLE.sub(" ", b)
+    return bool(normalize_name(a)) and normalize_name(a) == normalize_name(b)
+
+
 def normalize_name(name: str) -> str:
     """Name used only for comparing spellings between teachers."""
     return re.sub(r"[\s\-'\"״׳]", "", name)

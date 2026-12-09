@@ -23,6 +23,8 @@ documents ready to print.
 - **Logo:** an optional school logo at the top left of every page, in three sizes (small, medium, large). PNG, JPG, GIF and BMP are used as they are; WEBP, SVG, TIFF and other formats are converted to PNG automatically, keeping the transparent background.
 - **Only what was written:** a student's report lists only the teachers who filled in
   something about her; a teacher who left her row empty is not shown.
+- **Homeroom teacher's report:** when the homeroom teacher also submits a report on her class,
+  it is printed as a separate table above the subjects table.
 - **Completeness check:** a table showing, for each teacher's file, how many students were
   filled in. Incomplete files are highlighted, and a double-click opens the file.
 - **Warnings** for empty files, unreadable or unsupported files, missing subject names, and an
@@ -63,6 +65,10 @@ file name), so prefixing file names with a number controls the order.
 Each teacher's sheet must contain a header row with `ת.ז.` and `שם`, and may contain
 `ציונים`, `נקודת החוזק` and `התרשמות כללית + ביצוע מטלות`. Above the table, the sheet holds
 `שם המורה:`, `מקצוע:` and `כיתה: ט1 (המורה:...)` (the homeroom teacher).
+
+The homeroom teacher's report on her class uses the same template. It is recognised by the
+subject `חינוך` (or `מחנכת`, `כיתה`), or by a blank subject in a sheet written by the teacher
+named in `כיתה: ט1 (המורה:...)`. Her ordinary subject sheets stay in the subjects table.
 
 If the folder is synced from Google Drive, sheets must be Excel files (`.xlsx`). Native
 Google Sheets appear on disk as `.gsheet` shortcuts that cannot be read offline; the app lists
