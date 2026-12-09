@@ -125,24 +125,24 @@ def test_logo_sizes(tmp_path, size, box):
 
 def test_homeroom_table_above_subjects(tmp_path):
     report = StudentReport(
-        "1", "רחל לוי", "ט1", "גב' כהן",
+        "1", "רחל לוי", "ט1", "גב' קרליבך",
         [SubjectEntry("חומש", "גב' א", "95", "השתתפות", "מצוינת")],
-        homeroom_entry=SubjectEntry("חינוך", "גב' כהן", "", "אחראית", "משתלבת יפה"),
+        homeroom_entries=[SubjectEntry("מחשבה", "גב' קרליבך", "67", "התמדה", "חסרה עבודה")],
     )
     doc = Document(write_reports([report], tmp_path / "r.docx", ReportSettings()))
     assert len(doc.tables) == 3  # info, homeroom, subjects
     homeroom = doc.tables[1]
-    assert "דבר המחנכת, גב' כהן" in homeroom.rows[0].cells[0].text
-    assert [c.text for c in homeroom.rows[1].cells] == ["נקודת החוזק",
-                                                       "התרשמות כללית + ביצוע מטלות"]
-    assert [c.text for c in homeroom.rows[2].cells] == ["אחראית", "משתלבת יפה"]
+    assert homeroom.rows[0].cells[0].text == "מקצועות המחנכת, גב' קרליבך"
+    assert [c.text for c in homeroom.rows[1].cells] == [
+        "מקצוע", "ציונים", "נקודת החוזק", "התרשמות כללית + ביצוע מטלות"]
+    assert [c.text for c in homeroom.rows[2].cells] == ["מחשבה", "67", "התמדה", "חסרה עבודה"]
     assert doc.tables[2].rows[0].cells[0].text == "מקצוע"
 
 
 def test_homeroom_table_only(tmp_path):
     report = StudentReport("1", "רחל", "ט1", "גב' כהן", [],
-                           homeroom_entry=SubjectEntry("חינוך", "גב' כהן", impression="יפה"))
+                           homeroom_entries=[SubjectEntry("נביא", "גב' כהן", impression="יפה")])
     doc = Document(write_reports([report], tmp_path / "r.docx", ReportSettings()))
     assert len(doc.tables) == 2
-    assert doc.tables[1].rows[2].cells[0].text == "יפה"
+    assert doc.tables[1].rows[2].cells[3].text == "יפה"
     assert not any("לא התקבלו" in p.text for p in doc.paragraphs)

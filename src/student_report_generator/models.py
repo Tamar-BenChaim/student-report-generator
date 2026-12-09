@@ -62,12 +62,12 @@ class StudentReport:
     class_name: str
     homeroom: str
     entries: list[SubjectEntry]
-    # What the homeroom teacher wrote in her own report on the class (printed above the table).
-    homeroom_entry: SubjectEntry | None = None
+    # The homeroom teacher's own subjects, printed in a separate table above the others.
+    homeroom_entries: list[SubjectEntry] = field(default_factory=list)
 
     @property
     def has_data(self) -> bool:
-        return bool(self.entries or self.homeroom_entry)
+        return bool(self.entries or self.homeroom_entries)
 
 
 @dataclass

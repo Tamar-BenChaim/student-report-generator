@@ -36,8 +36,8 @@ def test_per_class_has_page_per_student(sample_root, tmp_path):
     summary = generate(classes, OutputMode.PER_CLASS, tmp_path, SETTINGS)
     doc_path = summary.output_dir / "ט1 - כל התלמידות.docx"
     doc = Document(doc_path)
-    # info + subjects table per student, plus the homeroom table for 10 of the 12
-    assert len(doc.tables) == 34
+    # info, homeroom teacher's subjects and the other subjects, per student
+    assert len(doc.tables) == 36
     breaks = [p for p in doc.paragraphs if p.paragraph_format.page_break_before]
     assert len(breaks) == 11
 

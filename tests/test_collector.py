@@ -16,8 +16,8 @@ def test_build_class_reports_and_statuses(sample_root):
 
     assert len(result.reports) == 12
     report = result.reports[0]
-    # subjects follow file order
-    assert [e.subject for e in report.entries][:3] == ["חומש", "נביא", "דינים"]
+    # subjects follow file order; נביא is taught by the homeroom teacher
+    assert [e.subject for e in report.entries][:3] == ["חומש", "דינים", "היסטוריה"]
     assert report.homeroom
 
     states = {s.subject: s.state for s in result.statuses}
@@ -92,39 +92,30 @@ def test_student_with_no_filled_entries_is_reported(tmp_path):
     assert any("שרה כהן" in i.message and "לא מילאה" in i.message for i in result.issues)
 
 
-def _class_with_homeroom_report(tmp_path, homeroom_subject="חינוך", homeroom_values=None):
+def _class(tmp_path):
     from student_report_generator.sample_data import write_teacher_sheet
 
     folder = tmp_path / "ט" / "ט1"
     students = [("רחל לוי", "111"), ("שרה כהן", "222")]
-    write_teacher_sheet(folder / "1.xlsx", "ט1", "כהן", "לוי", "חומש", students,
+    write_teacher_sheet(folder / "1.xlsx", "ט1", "קרליבך", "לוי", "חומש", students,
                         {"111": ("90", "חזקה", "יפה"), "222": ("80", "", "")})
-    # the homeroom teacher also teaches a subject; that sheet stays a subject
-    write_teacher_sheet(folder / "2.xlsx", "ט1", "כהן", "גב' כהן", "נביא", students,
+    # "חינוך" taught by someone else is an ordinary subject
+    write_teacher_sheet(folder / "2.xlsx", "ט1", "קרליבך", "שטרן", "חינוך", students,
                         {"111": ("95", "", "")})
-    values = {"111": ("", "אחראית", "משתלבת יפה בכיתה")} if homeroom_values is None \
-        else homeroom_values
-    write_teacher_sheet(folder / "3.xlsx", "ט1", "כהן", "כהן", homeroom_subject, students, values)
+    write_teacher_sheet(folder / "3.xlsx", "ט1", "קרליבך", "גב' קרליבך", "מחשבה", students,
+                        {"111": ("67", "התמדה", "חסרה עבודה")})
+    write_teacher_sheet(folder / "4.xlsx", "ט1", "קרליבך", "קרליבך", "נביא", students,
+                        {"111": ("88", "", ""), "222": ("70", "", "")})
     return build_class(discover_classes(tmp_path)[0])
 
 
-def test_homeroom_report_is_kept_apart(tmp_path):
-    result = _class_with_homeroom_report(tmp_path)
-    rachel, sarah = result.reports
-    assert [e.subject for e in rachel.entries] == ["חומש", "נביא"]
-    assert rachel.homeroom_entry.teacher == "גב' כהן"
-    assert rachel.homeroom_entry.impression == "משתלבת יפה בכיתה"
-    assert sarah.homeroom_entry is None  # she wrote nothing about Sarah
-    assert [s.subject for s in result.statuses] == ["חומש", "נביא", "חינוך"]
-
-
-def test_homeroom_report_without_subject(tmp_path):
-    result = _class_with_homeroom_report(tmp_path, homeroom_subject="")
-    rachel = result.reports[0]
-    assert rachel.homeroom_entry is not None
-    assert [e.subject for e in rachel.entries] == ["חומש", "נביא"]
-    assert "דו\"ח מחנכת" in [s.subject for s in result.statuses]
-    assert not any("לא מולא מקצוע" in i.message for i in result.issues)
+def test_homeroom_teachers_subjects_are_kept_apart(tmp_path):
+    rachel, sarah = _class(tmp_path).reports
+    assert rachel.homeroom == "גב' קרליבך"
+    assert [e.subject for e in rachel.entries] == ["חומש", "חינוך"]
+    assert [e.subject for e in rachel.homeroom_entries] == ["מחשבה", "נביא"]
+    assert rachel.homeroom_entries[0].grades == "67"
+    assert [e.subject for e in sarah.homeroom_entries] == ["נביא"]
 
 
 def test_homeroom_alone_is_enough_for_a_report(tmp_path):
@@ -134,14 +125,24 @@ def test_homeroom_alone_is_enough_for_a_report(tmp_path):
     write_teacher_sheet(folder / "1.xlsx", "ט1", "כהן", "כהן", "חינוך", [("רחל", "1")],
                         {"1": ("", "", "מצוינת")})
     result = build_class(discover_classes(tmp_path)[0])
-    assert result.reports[0].homeroom_entry and not result.reports[0].entries
+    assert result.reports[0].homeroom_entries and not result.reports[0].entries
     assert not any("אף מורה" in i.message for i in result.issues)
 
 
-def test_sample_homeroom_report(sample_root):
+def test_different_homerooms_are_reported(tmp_path):
+    from student_report_generator.sample_data import write_teacher_sheet
+
+    folder = tmp_path / "ט" / "ט1"
+    write_teacher_sheet(folder / "1.xlsx", "ט1", "כהן", "לוי", "חומש", [("רחל", "1")],
+                        {"1": ("90", "", "")})
+    write_teacher_sheet(folder / "2.xlsx", "ט1", "שטרן", "לוי", "נביא", [("רחל", "1")],
+                        {"1": ("90", "", "")})
+    result = build_class(discover_classes(tmp_path)[0])
+    assert any("מחנכות שונות" in i.message for i in result.issues)
+
+
+def test_sample_homeroom_subjects(sample_root):
     classes = {c.name: c for c in discover_classes(sample_root)}
     t1 = build_class(classes["ט1"]).reports
-    assert sum(r.homeroom_entry is not None for r in t1) == 10
-    assert all(e.subject != "חינוך" for r in t1 for e in r.entries)
-    # ט2 has no homeroom report, so nothing goes to the homeroom table
-    assert all(r.homeroom_entry is None for r in build_class(classes["ט2"]).reports)
+    assert all([e.subject for e in r.homeroom_entries] == ["נביא"] for r in t1)
+    assert all(e.subject != "נביא" for r in t1 for e in r.entries)

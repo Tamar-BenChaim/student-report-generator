@@ -104,7 +104,6 @@ def build_class(folder: ClassFolder) -> ClassResult:
         return ClassResult(folder, [], [], issues)
 
     sheets: list[TeacherSheet] = []
-    no_subject: set[int] = set()  # sheets whose subject was left blank
     for path in files:
         try:
             sheet = read_teacher_sheet(path)
@@ -115,10 +114,8 @@ def build_class(folder: ClassFolder) -> ClassResult:
             warn(f'שגיאה בפתיחת "{path.name}": {exc}')
             continue
         if not sheet.subject:
-            no_subject.add(id(sheet))
             sheet.subject = path.stem
-            if not (sheet.homeroom and same_teacher(sheet.teacher, sheet.homeroom)):
-                warn(f'בקובץ "{path.name}" לא מולא מקצוע. נלקח שם הקובץ.')
+            warn(f'בקובץ "{path.name}" לא מולא מקצוע. נלקח שם הקובץ.')
         for message in sheet.warnings:
             warn(f"{sheet.subject}: {message}")
         sheets.append(sheet)
@@ -161,10 +158,6 @@ def build_class(folder: ClassFolder) -> ClassResult:
     ordered_ids = sorted(roster, key=lambda sid: natural_key(roster[sid]))
     total = len(ordered_ids)
 
-    homeroom_sheet = _homeroom_sheet(sheets, homeroom, no_subject, warn)
-    if homeroom_sheet is not None and id(homeroom_sheet) in no_subject:
-        homeroom_sheet.subject = "דו\"ח מחנכת"
-
     statuses: list[FileStatus] = []
     for sheet in sheets:
         filled = sum(1 for row in sheet.rows.values() if row.is_filled)
@@ -193,15 +186,24 @@ def build_class(folder: ClassFolder) -> ClassResult:
             impression=row.impression,
         )
 
+    # The homeroom teacher (named in "כיתה: ט1 (המורה:...)") gets her own table.
+    homerooms = list(dict.fromkeys(sheet.homeroom for sheet in sheets if sheet.homeroom))
+    if len(homerooms) > 1:
+        warn(f"בקבצים כתובות מחנכות שונות לכיתה: {', '.join(homerooms)}. "
+             f"בדוחות הודפסה {homeroom}.")
+    is_homeroom = {
+        id(sheet): bool(homeroom) and same_teacher(sheet.teacher, homeroom) for sheet in sheets
+    }
+
     # A teacher appears in a student's report only if she wrote something about her.
     reports: list[StudentReport] = []
     for student_id in ordered_ids:
-        entries = [
-            found for sheet in sheets
-            if sheet is not homeroom_sheet and (found := entry(sheet, student_id))
-        ]
-        homeroom_entry = entry(homeroom_sheet, student_id) if homeroom_sheet else None
-        if not entries and not homeroom_entry:
+        entries, homeroom_entries = [], []
+        for sheet in sheets:
+            found = entry(sheet, student_id)
+            if found:
+                (homeroom_entries if is_homeroom[id(sheet)] else entries).append(found)
+        if not entries and not homeroom_entries:
             warn(f'אף מורה לא מילאה דבר על "{roster[student_id]}" (ת.ז. {student_id}). '
                  "בדוח שלה יופיע: לא התקבלו נתונים מהמורות.")
         reports.append(
@@ -211,41 +213,9 @@ def build_class(folder: ClassFolder) -> ClassResult:
                 class_name=folder.name,
                 homeroom=homeroom,
                 entries=entries,
-                homeroom_entry=homeroom_entry,
+                homeroom_entries=homeroom_entries,
             )
         )
 
     return ClassResult(folder, reports, statuses, issues)
 
-
-_HOMEROOM_SUBJECT = re.compile(r"חינוך|מחנכ|כיתה|כיתתי")
-
-
-def is_homeroom_subject(subject: str) -> bool:
-    return bool(_HOMEROOM_SUBJECT.search(subject))
-
-
-def _homeroom_sheet(
-    sheets: list[TeacherSheet], homeroom: str, no_subject: set[int], warn
-) -> TeacherSheet | None:
-    """The homeroom teacher's own report on her class, if she submitted one.
-
-    It is a sheet whose subject is "חינוך" (or "מחנכת", "כיתה"...), or a sheet with
-    no subject at all written by the teacher named in "כיתה: ט1 (המורה:...)".
-    A homeroom teacher's ordinary subject sheet stays in the subjects table.
-    """
-    candidates = [
-        sheet for sheet in sheets
-        if is_homeroom_subject(sheet.subject)
-        or (id(sheet) in no_subject and homeroom and same_teacher(sheet.teacher, homeroom))
-    ]
-    if len(candidates) > 1 and homeroom:
-        hers = [sheet for sheet in candidates if same_teacher(sheet.teacher, homeroom)]
-        candidates = hers or candidates
-    if len(candidates) == 1:
-        return candidates[0]
-    if candidates:
-        names = ", ".join(f'"{sheet.path.name}"' for sheet in candidates)
-        warn(f"יש כמה קבצים שנראים כמו דו\"ח המחנכת ({names}). "
-             "לא ברור איזה מהם להדפיס בנפרד, ולכן כולם הודפסו בטבלת המקצועות.")
-    return None
