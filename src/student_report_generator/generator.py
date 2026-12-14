@@ -118,12 +118,15 @@ def generate(
     settings: ReportSettings,
     on_progress: ProgressCallback | None = None,
     should_stop: Callable[[], bool] | None = None,
+    passwords: list[str] | None = None,
 ) -> RunSummary:
     """Process ``classes`` one by one and write the requested output.
 
     ``output_parent`` is the folder in which a new, time-stamped folder is
     created. It is ignored (and may be ``None``) in ``CHECK_ONLY`` mode.
+    ``passwords`` are tried on Excel files that have a password to open.
     """
+    passwords = list(passwords or [])
     out: Path | None = None
     if mode is not OutputMode.CHECK_ONLY and settings.logo:
         check_logo(settings.logo)  # fail before creating any folder
@@ -140,7 +143,7 @@ def generate(
             break
         if on_progress:
             on_progress(index, total, folder.name)
-        result = build_class(folder)
+        result = build_class(folder, passwords)
         summary.classes.append(result)
         summary.students += len(result.reports)
         if out is not None:

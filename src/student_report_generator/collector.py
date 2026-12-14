@@ -85,7 +85,7 @@ def _short_list(items: list[str], limit: int = 3) -> str:
     return f"{', '.join(items[:limit])} ועוד {len(items) - limit}"
 
 
-def build_class(folder: ClassFolder) -> ClassResult:
+def build_class(folder: ClassFolder, passwords: list[str] | None = None) -> ClassResult:
     """Read every teacher file in a class folder and build the students' reports.
 
     The order of subjects in the report follows the order of the files
@@ -106,7 +106,7 @@ def build_class(folder: ClassFolder) -> ClassResult:
     sheets: list[TeacherSheet] = []
     for path in files:
         try:
-            sheet = read_teacher_sheet(path)
+            sheet = read_teacher_sheet(path, passwords)
         except SheetFormatError as exc:
             warn(f'לא ניתן לקרוא את "{path.name}": {exc}')
             continue

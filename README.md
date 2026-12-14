@@ -25,6 +25,9 @@ documents ready to print.
   something about her; a teacher who left her row empty is not shown.
 - **Homeroom teacher's subjects:** the subjects taught by the class's homeroom teacher are
   printed in a separate table (subject, grades, strength, impression) above the other subjects.
+- **Password-protected files:** sheets that have a password to open are decrypted in memory
+  with the passwords entered in the app (never written to disk, the originals are not
+  changed). Passwords are forgotten when the app closes unless the user chooses to remember them.
 - **Completeness check:** a table showing, for each teacher's file, how many students were
   filled in. Incomplete files are highlighted, and a double-click opens the file.
 - **Warnings** for empty files, unreadable or unsupported files, missing subject names, and an

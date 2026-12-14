@@ -35,6 +35,7 @@ from ..docx_writer import LogoError, check_logo
 from ..generator import OutputMode, RunSummary, generate
 from ..models import LOGO_SIZES, ClassFolder, ClassResult, ReportSettings
 from .logo import prepare_logo, readable_suffixes
+from .passwords import PasswordsDialog, describe, parse_passwords
 
 ALL = "__all__"
 WARN_COLOR = QColor("#FBEFD9")
@@ -59,9 +60,9 @@ class Worker(QObject):
     finished = Signal(object)
     failed = Signal(str)
 
-    def __init__(self, classes, mode, output_parent, settings):
+    def __init__(self, classes, mode, output_parent, settings, passwords=None):
         super().__init__()
-        self._args = (classes, mode, output_parent, settings)
+        self._args = (classes, mode, output_parent, settings, list(passwords or []))
         self._stop = False
 
     def stop(self) -> None:
@@ -69,12 +70,13 @@ class Worker(QObject):
 
     @Slot()
     def run(self) -> None:
-        classes, mode, output_parent, settings = self._args
+        classes, mode, output_parent, settings, passwords = self._args
         try:
             summary = generate(
                 classes, mode, output_parent, settings,
                 on_progress=lambda done, total, name: self.progress.emit(done, total, name),
                 should_stop=lambda: self._stop,
+                passwords=passwords,
             )
         except Exception as exc:  # shown to the user instead of crashing the app
             self.failed.emit(str(exc))
@@ -95,6 +97,8 @@ class MainWindow(QMainWindow):
         self._thread: QThread | None = None
         self._worker: Worker | None = None
         self._last_output: Path | None = None
+        self._passwords: list[str] = []
+        self._remember_passwords = False
 
         central = QWidget()
         layout = QVBoxLayout(central)
@@ -132,7 +136,29 @@ class MainWindow(QMainWindow):
         row, self.output_edit = self._folder_row(
             "בתוכה תיווצר תיקייה חדשה לכל הפקה", self._choose_output)
         form.addRow("שמירת הדוחות:", row)
+
+        row = QWidget()
+        box = QHBoxLayout(row)
+        box.setContentsMargins(0, 0, 0, 0)
+        self.passwords_label = QLabel()
+        self.passwords_button = QPushButton("סיסמאות…")
+        self.passwords_button.clicked.connect(self._edit_passwords)
+        box.addWidget(self.passwords_label, stretch=1)
+        box.addWidget(self.passwords_button)
+        form.addRow("קבצים מוגנים:", row)
+        self._show_passwords()
         return group
+
+    def _show_passwords(self) -> None:
+        self.passwords_label.setText(describe(self._passwords, self._remember_passwords))
+
+    def _edit_passwords(self) -> None:
+        dialog = PasswordsDialog(self, self._passwords, self._remember_passwords)
+        if dialog.exec():
+            self._passwords = dialog.passwords()
+            self._remember_passwords = dialog.remember.isChecked()
+            self._show_passwords()
+            self._save_settings()
 
     def _build_texts_box(self) -> QGroupBox:
         group = QGroupBox("כותרת הדוח")
@@ -285,6 +311,10 @@ class MainWindow(QMainWindow):
         self._set_logo(s.value("logo", ""))
         size_index = self.logo_size_combo.findData(s.value("logo_size", "medium"))
         self.logo_size_combo.setCurrentIndex(max(0, size_index))
+        self._remember_passwords = s.value("remember_passwords", False, type=bool)
+        if self._remember_passwords:
+            self._passwords = parse_passwords(s.value("passwords", ""))
+        self._show_passwords()
         wanted = s.value("mode", OutputMode.PER_STUDENT.value)
         for button in self.mode_group.buttons():
             button.setChecked(button.property("mode") == wanted)
@@ -299,6 +329,11 @@ class MainWindow(QMainWindow):
         s.setValue("logo", self.logo_edit.text().strip())
         s.setValue("logo_size", self.logo_size_combo.currentData())
         s.setValue("mode", self._mode().value)
+        s.setValue("remember_passwords", self._remember_passwords)
+        if self._remember_passwords:
+            s.setValue("passwords", "\n".join(self._passwords))
+        else:
+            s.remove("passwords")  # never leave an old password behind
 
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt naming)
         self._save_settings()
@@ -417,7 +452,7 @@ class MainWindow(QMainWindow):
         self._set_running(True)
 
         self._thread = QThread(self)
-        self._worker = Worker(classes, mode, output_parent, settings)
+        self._worker = Worker(classes, mode, output_parent, settings, self._passwords)
         self._worker.moveToThread(self._thread)
         self._thread.started.connect(self._worker.run)
         self._worker.progress.connect(self._on_progress)
@@ -436,7 +471,8 @@ class MainWindow(QMainWindow):
     def _set_running(self, running: bool) -> None:
         self.run_button.setEnabled(not running)
         self.stop_button.setEnabled(running)
-        for widget in (self.source_edit, self.output_edit, self.layer_combo):
+        for widget in (self.source_edit, self.output_edit, self.layer_combo,
+                       self.passwords_button):
             widget.setEnabled(not running)
         all_layers = self.layer_combo.currentData() in (None, ALL)
         self.class_combo.setEnabled(not running and not all_layers)

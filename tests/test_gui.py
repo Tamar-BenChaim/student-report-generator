@@ -72,3 +72,28 @@ def test_run_uses_only_the_selected_class(app, sample_root, tmp_path):
     assert window.class_combo.currentData() == "ט2"
     assert window.class_combo.isEnabled()
     window.close()
+
+
+def test_passwords_are_forgotten_unless_asked(app):
+    from student_report_generator.gui.main_window import MainWindow
+
+    window = MainWindow()
+    saved = {k: window._settings.value(k) for k in ("passwords", "remember_passwords")}
+    try:
+        window._passwords, window._remember_passwords = ["1234"], False
+        window._save_settings()
+        assert window._settings.value("passwords") is None
+        assert MainWindow()._passwords == []
+
+        window._remember_passwords = True
+        window._save_settings()
+        again = MainWindow()
+        assert again._passwords == ["1234"]
+        assert "נשמרות" in again.passwords_label.text()
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                window._settings.remove(key)
+            else:
+                window._settings.setValue(key, value)
+        window.close()

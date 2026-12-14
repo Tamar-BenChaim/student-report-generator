@@ -15,10 +15,13 @@ insert or move columns without breaking anything.
 from __future__ import annotations
 
 import datetime as _dt
+import io
 import re
 import zipfile
 from pathlib import Path
 
+import msoffcrypto
+from msoffcrypto.exceptions import FileFormatError, InvalidKeyError
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
@@ -34,6 +37,46 @@ _EXAMPLE_ROW = re.compile(r"דוגמ[אה]")
 
 class SheetFormatError(Exception):
     """The file was opened but does not look like a teacher's report sheet."""
+
+
+class PasswordError(SheetFormatError):
+    """The file is encrypted with a password to open, and no given password opens it."""
+
+
+# Excel files with "a password to open" are encrypted inside an OLE container.
+_OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+
+
+def _decrypt(path: Path, passwords: list[str]) -> io.BytesIO:
+    """Decrypt a password-protected workbook in memory; nothing is written to disk.
+
+    A password that works is moved to the front of ``passwords``, so the next file
+    (usually protected with the same password) is opened on the first try.
+    """
+    with path.open("rb") as handle:
+        try:
+            office = msoffcrypto.OfficeFile(handle)
+            encrypted = office.is_encrypted()
+        except (FileFormatError, OSError, ValueError) as exc:
+            raise SheetFormatError("הקובץ פגום או שאינו קובץ Excel תקין") from exc
+        if not encrypted:
+            raise SheetFormatError("הקובץ פגום או שהוא בפורמט Excel ישן (xls)")
+        if not passwords:
+            raise PasswordError(
+                'הקובץ מוגן בסיסמה. הזיני את הסיסמה ב"סיסמאות לקבצים מוגנים".')
+        for index, password in enumerate(passwords):
+            try:
+                office.load_key(password=password)
+                decrypted = io.BytesIO()
+                office.decrypt(decrypted)
+            except InvalidKeyError:
+                continue
+            except Exception as exc:  # an unusual encryption method, a damaged file ...
+                raise SheetFormatError(f"לא ניתן לפתוח את הקובץ המוגן: {exc}") from exc
+            passwords.insert(0, passwords.pop(index))
+            decrypted.seek(0)
+            return decrypted
+    raise PasswordError("הקובץ מוגן בסיסמה, ואף אחת מהסיסמאות שהוזנו לא פותחת אותו.")
 
 
 def cell_text(value: object) -> str:
@@ -93,9 +136,9 @@ def _meta_value(rows: list[list[str]], label: str) -> str:
     return ""
 
 
-def read_rows(path: Path) -> list[list[str]]:
+def read_rows(source: Path | io.BytesIO) -> list[list[str]]:
     """Return the first worksheet as a list of text rows."""
-    workbook = load_workbook(path, read_only=True, data_only=True)
+    workbook = load_workbook(source, read_only=True, data_only=True)
     try:
         sheet = workbook.worksheets[0]
         return [[cell_text(v) for v in row] for row in sheet.iter_rows(values_only=True)]
@@ -176,12 +219,19 @@ def parse_rows(rows: list[list[str]], path: Path) -> TeacherSheet:
     return sheet
 
 
-def read_teacher_sheet(path: Path) -> TeacherSheet:
-    """Read one teacher's file from disk."""
+def read_teacher_sheet(path: Path, passwords: list[str] | None = None) -> TeacherSheet:
+    """Read one teacher's file from disk.
+
+    ``passwords`` are tried on files that have a password to open (see :func:`_decrypt`).
+    """
     if path.suffix.lower() not in SUPPORTED_SUFFIXES:
         raise SheetFormatError(f"סוג קובץ לא נתמך: {path.suffix}")
+    source: Path | io.BytesIO = path
+    with path.open("rb") as handle:
+        if handle.read(len(_OLE_MAGIC)) == _OLE_MAGIC:
+            source = _decrypt(path, passwords if passwords is not None else [])
     try:
-        rows = read_rows(path)
+        rows = read_rows(source)
     except (zipfile.BadZipFile, InvalidFileException, KeyError) as exc:
         raise SheetFormatError("הקובץ פגום או שאינו קובץ Excel תקין") from exc
     return parse_rows(rows, path)
