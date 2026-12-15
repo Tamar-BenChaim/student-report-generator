@@ -136,6 +136,27 @@ def _meta_value(rows: list[list[str]], label: str) -> str:
     return ""
 
 
+# In the school's template the teacher is on row 5 and the subject on row 6, three and two
+# rows above the table header (row 8). When the label is missing (for example the teacher
+# typed her name over "שם המורה:"), the text on that row is used.
+_TEACHER_ROW_ABOVE = 3
+_SUBJECT_ROW_ABOVE = 2
+_LABELS = ("שם המורה", "מקצוע", "כיתה")
+
+
+def _row_value(rows: list[list[str]], index: int) -> str:
+    """Text written on a fixed row, ignoring the labels of the template."""
+    if not 0 <= index < len(rows):
+        return ""
+    texts = []
+    for cell in rows[index]:
+        if any(cell.startswith(label) for label in _LABELS):
+            return ""  # another label is on this row: it is not the expected row
+        if cell:
+            texts.append(cell.strip(" :"))
+    return " ".join(t for t in texts if t)
+
+
 def read_rows(source: Path | io.BytesIO) -> list[list[str]]:
     """Return the first worksheet as a list of text rows."""
     workbook = load_workbook(source, read_only=True, data_only=True)
@@ -182,8 +203,9 @@ def parse_rows(rows: list[list[str]], path: Path) -> TeacherSheet:
 
     sheet = TeacherSheet(
         path=path,
-        teacher=with_title(_meta_value(top, "שם המורה")),
-        subject=_meta_value(top, "מקצוע"),
+        teacher=with_title(
+            _meta_value(top, "שם המורה") or _row_value(top, header_idx - _TEACHER_ROW_ABOVE)),
+        subject=_meta_value(top, "מקצוע") or _row_value(top, header_idx - _SUBJECT_ROW_ABOVE),
         homeroom=homeroom,
         rows={},
     )

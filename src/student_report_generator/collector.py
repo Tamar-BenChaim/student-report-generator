@@ -116,6 +116,9 @@ def build_class(folder: ClassFolder, passwords: list[str] | None = None) -> Clas
         if not sheet.subject:
             sheet.subject = path.stem
             warn(f'בקובץ "{path.name}" לא מולא מקצוע. נלקח שם הקובץ.')
+        if not sheet.teacher:
+            warn(f'בקובץ "{path.name}" ({sheet.subject}) לא מולא שם המורה. '
+                 "בדוחות העמודה תישאר ריקה.")
         for message in sheet.warnings:
             warn(f"{sheet.subject}: {message}")
         sheets.append(sheet)

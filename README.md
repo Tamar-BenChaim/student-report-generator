@@ -67,7 +67,9 @@ file name), so prefixing file names with a number controls the order.
 
 Each teacher's sheet must contain a header row with `ת.ז.` and `שם`, and may contain
 `ציונים`, `נקודת החוזק` and `התרשמות כללית + ביצוע מטלות`. Above the table, the sheet holds
-`שם המורה:`, `מקצוע:` and `כיתה: ט1 (המורה:...)` (the homeroom teacher).
+`שם המורה:`, `מקצוע:` and `כיתה: ט1 (המורה:...)` (the homeroom teacher). If a label was
+deleted, the text on its row is used instead (the teacher on the third row above the table
+header, the subject on the second, i.e. rows 5 and 6 of the template).
 
 The homeroom teacher is the one named in `כיתה: ט1 (המורה:...)`. Every sheet whose
 `שם המורה:` is her name (titles such as `גב'` are ignored) goes into her separate table.

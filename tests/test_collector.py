@@ -146,3 +146,13 @@ def test_sample_homeroom_subjects(sample_root):
     t1 = build_class(classes["ט1"]).reports
     assert all([e.subject for e in r.homeroom_entries] == ["נביא"] for r in t1)
     assert all(e.subject != "נביא" for r in t1 for e in r.entries)
+
+
+def test_missing_teacher_name_is_reported(tmp_path):
+    from student_report_generator.sample_data import write_teacher_sheet
+
+    folder = tmp_path / "ט" / "ט1"
+    write_teacher_sheet(folder / "1.xlsx", "ט1", "כהן", "", "חומש", [("רחל", "1")],
+                        {"1": ("90", "", "")})
+    result = build_class(discover_classes(tmp_path)[0])
+    assert any("לא מולא שם המורה" in i.message for i in result.issues)

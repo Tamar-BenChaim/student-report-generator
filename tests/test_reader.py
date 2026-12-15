@@ -136,3 +136,34 @@ def test_teacher_and_homeroom_get_title():
     sheet = parse_rows(rows, Path("x.xlsx"))
     assert sheet.teacher == "גב' לוי"
     assert sheet.homeroom == "גב' כהן"
+
+
+def _template_rows(row5: list[str], row6: list[str]) -> list[list[str]]:
+    return [
+        ["מכיל מידע רגיש"], ["מוסד"], [""], [""], row5, row6,
+        ["כיתה: ט1 (המורה:כהן)"],
+        ["", "שם", "ת.ז.", "ציונים", "נקודת החוזק", "התרשמות כללית + ביצוע מטלות"],
+        ["2", "רחל לוי", "234567", "95", "", ""],
+    ]
+
+
+@pytest.mark.parametrize("row5,row6,teacher,subject", [
+    # the teacher typed over the labels
+    (["רחל לוי"], ["חומש"], "גב' רחל לוי", "חומש"),
+    (["", "", "לוי"], ["", "נביא:"], "גב' לוי", "נביא"),
+    # labels kept: the value next to them wins, as before
+    (["שם המורה:", "לוי"], ["מקצוע:", "דינים"], "גב' לוי", "דינים"),
+    # nothing filled in
+    (["שם המורה:"], ["מקצוע:"], "", ""),
+    ([""], [""], "", ""),
+])
+def test_teacher_and_subject_by_row_when_labels_are_missing(row5, row6, teacher, subject,
+                                                           tmp_path):
+    sheet = parse_rows(_template_rows(row5, row6), tmp_path / "x.xlsx")
+    assert (sheet.teacher, sheet.subject) == (teacher, subject)
+
+
+def test_row_fallback_ignores_other_labels(tmp_path):
+    # the class label is on the teacher's row; it must not be taken as her name
+    rows = _template_rows(["כיתה: ט1"], ["חומש"])
+    assert parse_rows(rows, tmp_path / "x.xlsx").teacher == ""
