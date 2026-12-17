@@ -20,21 +20,22 @@ HEAD_FILL = "E3ECEA"
 INFO_FILL = "EEF3F2"
 LABEL_GRAY = RGBColor(0x55, 0x55, 0x55)
 
+# Printed headers differ from the Excel ones: the reports are handed to the students.
 # (header, width) – total 17 cm = A4 width minus 2 cm margins on each side
 COLUMNS = [
     ("מקצוע", 2.6),
     ("שם המורה", 2.8),
     ("ציונים", 2.0),
-    ("נקודת החוזק", 4.4),
-    ("התרשמות כללית + ביצוע מטלות", 5.2),
+    ("התרשמות כללית", 4.4),
+    ("התנהלות לימודית", 5.2),
 ]
 
 # The homeroom teacher's subjects: her name is in the table title, so no teacher column.
 HOMEROOM_COLUMNS = [
     ("מקצוע", 2.6),
     ("ציונים", 2.0),
-    ("נקודת החוזק", 5.4),
-    ("התרשמות כללית + ביצוע מטלות", 7.0),
+    ("התרשמות כללית", 5.4),
+    ("התנהלות לימודית", 7.0),
 ]
 
 # Word rejects files whose child elements are out of schema order, so every

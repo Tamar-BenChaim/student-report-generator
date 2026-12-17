@@ -20,7 +20,9 @@ def test_document_is_right_to_left(tmp_path):
         assert table._tbl.tblPr.find(qn("w:bidiVisual")) is not None
 
     report_table = doc.tables[1]
-    assert [c.text for c in report_table.rows[0].cells][2] == "ציונים"
+    # the printed headers are worded for the students, not as in the Excel template
+    assert [c.text for c in report_table.rows[0].cells] == [
+        "מקצוע", "שם המורה", "ציונים", "התרשמות כללית", "התנהלות לימודית"]
     assert [c.text for c in report_table.rows[2].cells] == ["אנגלית", "גב' ב", "", "", ""]
 
 
@@ -134,7 +136,7 @@ def test_homeroom_table_above_subjects(tmp_path):
     homeroom = doc.tables[1]
     assert homeroom.rows[0].cells[0].text == "מקצועות המחנכת, גב' קרליבך"
     assert [c.text for c in homeroom.rows[1].cells] == [
-        "מקצוע", "ציונים", "נקודת החוזק", "התרשמות כללית + ביצוע מטלות"]
+        "מקצוע", "ציונים", "התרשמות כללית", "התנהלות לימודית"]
     assert [c.text for c in homeroom.rows[2].cells] == ["מחשבה", "67", "התמדה", "חסרה עבודה"]
     assert doc.tables[2].rows[0].cells[0].text == "מקצוע"
 

@@ -66,7 +66,8 @@ Subjects appear in each report in the order of the files in the class folder (na
 file name), so prefixing file names with a number controls the order.
 
 Each teacher's sheet must contain a header row with `ת.ז.` and `שם`, and may contain
-`ציונים`, `נקודת החוזק` and `התרשמות כללית + ביצוע מטלות`. Above the table, the sheet holds
+`ציונים`, `נקודת החוזק` and `התרשמות כללית + ביצוע מטלות` (printed in the reports, which are
+handed to the students, as `התרשמות כללית` and `התנהלות לימודית`). Above the table, the sheet holds
 `שם המורה:`, `מקצוע:` and `כיתה: ט1 (המורה:...)` (the homeroom teacher). If a label was
 deleted, the text on its row is used instead (the teacher on the third row above the table
 header, the subject on the second, i.e. rows 5 and 6 of the template).

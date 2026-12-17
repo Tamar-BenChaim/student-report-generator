@@ -1,3 +1,3 @@
 """Merge teachers' Excel evaluation sheets into one report per student."""
 
-__version__ = "1.2.1"
+__version__ = "1.3.0"
