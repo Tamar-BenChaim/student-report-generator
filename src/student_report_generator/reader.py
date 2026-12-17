@@ -98,14 +98,24 @@ def normalize_id(raw: str) -> str:
 
 
 _TITLE = re.compile(r"(?:^|\s)(?:ה?גב\s*['׳\"״]|גברת|מרת|הרבנית)(?=\s|$)")
+_MRS = re.compile(r"(?:^|\s)(?:ה?גב\s*['׳\"״]|גברת)(?=\s|$)")
+_OTHER_TITLE = re.compile(r"(?:^|\s)(מרת|הרבנית)(?=\s|$)")
 
 
 def with_title(name: str) -> str:
-    """Prefix a teacher's name with "גב'" unless it already has a title."""
+    """Write a teacher's name as "גב' <first name> <last name>".
+
+    The school's system writes the homeroom teacher as "חנה גב' קרשינסקי", so a title
+    anywhere in the name is moved to the front. "גברת", "הגב'" and "גב׳" become "גב'";
+    "מרת" and "הרבנית" are kept as they are, in front of the name.
+    """
     name = " ".join(name.split())
-    if not name or _TITLE.search(name):
+    if not name:
         return name
-    return f"גב' {name}"
+    other = _OTHER_TITLE.search(name)
+    title = other.group(1) if other else "גב'"
+    bare = " ".join(_TITLE.sub(" ", name).split())
+    return f"{title} {bare}" if bare else name
 
 
 def same_teacher(a: str, b: str) -> bool:
